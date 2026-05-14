@@ -23,6 +23,7 @@ from .result_display import build_development_result_context
 from .ejs_result import build_ejs_result
 from .ejs_text import is_ezhs_legacy_change_question, is_ezhs_satisfaction_question
 from .decorators import allow_yandex_metrika_frames
+from .reminders import sync_survey_reminder_for_completed_session
 
 
 SURVEY_LABELS: dict[str, str] = {
@@ -751,6 +752,7 @@ def survey_page(request, slug: str):
         if slug == "ezhs":
             save_fields.extend(["ejs_routine_analysis", "problematic_routines_count", "recommended_specialist_consultation"])
         survey_session.save(update_fields=save_fields)
+        sync_survey_reminder_for_completed_session(survey_session)
         return redirect("survey_result", slug=slug, session_id=survey_session.pk)
 
     if slug == "ezhs":

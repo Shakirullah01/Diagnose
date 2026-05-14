@@ -108,14 +108,14 @@
               <div class="card rounded-4 border-0 shadow-sm">
                 <div class="card-body p-4">
                   <h2 class="h6 fw-semibold mb-3">Выберите один вариант ответа:</h2>
-                  <div class="d-flex flex-wrap gap-3">
+                  <ul class="list-unstyled mb-0 survey-scale-legend vstack gap-2">
                     {% for option in scale_options %}
-                      <div class="answer-legend-item">
-                        <span class="badge text-bg-light border">{{ option.value }}</span>
-                        <span class="small text-muted ms-1">{{ option.text }}</span>
-                      </div>
+                      <li class="d-flex gap-2 align-items-start survey-scale-legend-item rounded-3 border px-3 py-2 bg-light">
+                        <span class="badge text-bg-light border flex-shrink-0">{{ option.value }}</span>
+                        <span class="small text-body">{{ option.text }}</span>
+                      </li>
                     {% endfor %}
-                  </div>
+                  </ul>
                 </div>
               </div>
             {% endif %}

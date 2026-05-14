@@ -12,23 +12,27 @@
 
             <form method="post">
               {% csrf_token %}
+              {% if form.non_field_errors %}
+                <div class="alert alert-danger rounded-4">{{ form.non_field_errors }}</div>
+              {% endif %}
 
               <div class="card rounded-4 border-0 shadow-sm mb-4">
                 <div class="card-body p-4">
                 <h2 class="h6 fw-semibold text-primary mb-3">1. Информация о ребёнке</h2>
                 <div class="row g-3">
                   <div class="col-12 col-md-6">
-                    <label class="form-label">{{ form.child_name.label }}</label>
+                    <label class="form-label" for="{{ form.child_name.id_for_label }}">{{ form.child_name.label }}{% if 'child_name' in form.REQUIRED_STAR_FIELDS %}<span class="text-danger" title="Обязательное поле"> *</span>{% endif %}</label>
                     {{ form.child_name }}
                     {{ form.child_name.errors }}
                   </div>
                   <div class="col-12 col-md-6">
-                    <label class="form-label">{{ form.birth_date.label }}</label>
+                    <label class="form-label" for="{{ form.birth_date.id_for_label }}">{{ form.birth_date.label }}{% if 'birth_date' in form.REQUIRED_STAR_FIELDS %}<span class="text-danger" title="Обязательное поле"> *</span>{% endif %}</label>
                     {{ form.birth_date }}
+                    {% if form.birth_date.help_text %}<div class="form-text">{{ form.birth_date.help_text }}</div>{% endif %}
                     {{ form.birth_date.errors }}
                   </div>
                   <div class="col-12 col-md-6">
-                    <label class="form-label">{{ form.gender.label }}</label>
+                    <label class="form-label">{{ form.gender.label }}{% if 'gender' in form.REQUIRED_STAR_FIELDS %}<span class="text-danger" title="Обязательное поле"> *</span>{% endif %}</label>
                     <div class="radio-list">
                       {% for choice in form.gender %}
                         <label class="radio-row" for="{{ choice.id_for_label }}">
@@ -101,7 +105,7 @@
                   {{ form.child_health.errors }}
                 </div>
                 <div>
-                  <label class="form-label">{{ form.seizures.label }}</label>
+                  <label class="form-label">{{ form.seizures.label }}{% if 'seizures' in form.REQUIRED_STAR_FIELDS %}<span class="text-danger" title="Обязательное поле"> *</span>{% endif %}</label>
                   <div class="radio-list">
                     {% for choice in form.seizures %}
                       <label class="radio-row" for="{{ choice.id_for_label }}">
@@ -223,39 +227,18 @@
                   </div>
                 </div>
                 <div class="mb-3">
-                  <label class="form-label">{{ form.mother_education.label }}</label>
-                  <div class="radio-list">
-                    {% for choice in form.mother_education %}
-                      <label class="radio-row" for="{{ choice.id_for_label }}">
-                        {{ choice.tag }}
-                        <span>{{ choice.choice_label }}</span>
-                      </label>
-                    {% endfor %}
-                  </div>
+                  <label class="form-label" for="{{ form.mother_education.id_for_label }}">{{ form.mother_education.label }}</label>
+                  {{ form.mother_education }}
                   {{ form.mother_education.errors }}
                 </div>
                 <div class="mb-3">
-                  <label class="form-label">{{ form.father_education.label }}</label>
-                  <div class="radio-list">
-                    {% for choice in form.father_education %}
-                      <label class="radio-row" for="{{ choice.id_for_label }}">
-                        {{ choice.tag }}
-                        <span>{{ choice.choice_label }}</span>
-                      </label>
-                    {% endfor %}
-                  </div>
+                  <label class="form-label" for="{{ form.father_education.id_for_label }}">{{ form.father_education.label }}</label>
+                  {{ form.father_education }}
                   {{ form.father_education.errors }}
                 </div>
                 <div>
-                  <label class="form-label">{{ form.caregiver_education.label }}</label>
-                  <div class="radio-list">
-                    {% for choice in form.caregiver_education %}
-                      <label class="radio-row" for="{{ choice.id_for_label }}">
-                        {{ choice.tag }}
-                        <span>{{ choice.choice_label }}</span>
-                      </label>
-                    {% endfor %}
-                  </div>
+                  <label class="form-label" for="{{ form.caregiver_education.id_for_label }}">{{ form.caregiver_education.label }}</label>
+                  {{ form.caregiver_education }}
                   {{ form.caregiver_education.errors }}
                 </div>
                 </div>
@@ -278,6 +261,23 @@
 {% endblock %}
 
 {% block extra_js %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/ru.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var birthEl = document.getElementById('id_birth_date');
+    if (birthEl && typeof flatpickr !== 'undefined') {
+      flatpickr(birthEl, {
+        locale: (typeof flatpickr !== 'undefined' && flatpickr.l10ns && flatpickr.l10ns.ru) ? flatpickr.l10ns.ru : 'ru',
+        dateFormat: 'd.m.Y',
+        maxDate: 'today',
+        allowInput: false,
+        disableMobile: true,
+      });
+    }
+  });
+</script>
 <script>
   (function () {
     var phoneInput = document.getElementById('id_phone');

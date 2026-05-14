@@ -5,6 +5,7 @@ from django.urls import reverse
 from .forms import ChildProfileForm
 from .models import ChildProfile
 from surveys.models import SurveySession
+from surveys.reminders import build_reminder_cards_for_dashboard
 
 
 def _parent_only(request):
@@ -71,6 +72,8 @@ def parent_dashboard(request):
             }
         )
 
+    reminder_cards = build_reminder_cards_for_dashboard(request.user)
+
     return render(
         request,
         "children/parent_dashboard.html",
@@ -81,6 +84,7 @@ def parent_dashboard(request):
             "history_filter_child": filter_child,
             "history_filter_survey": filter_survey,
             "history_filter_date": filter_date,
+            "reminder_cards": reminder_cards,
         },
     )
 

@@ -97,6 +97,15 @@ TIME_ZONE = "Europe/Moscow"
 USE_I18N = True
 USE_TZ = True
 
+# Отображение и ввод дат в формате дд.мм.гггг (формы + шаблоны).
+DATE_FORMAT = "d.m.Y"
+SHORT_DATE_FORMAT = "d.m.Y"
+DATE_INPUT_FORMATS = [
+    "%d.%m.%Y",
+    "%d.%m.%y",
+    "%Y-%m-%d",
+]
+
 # Temporary switch for Yandex Metrica iframe-based testing.
 # True: do not add frame-ancestors CSP on exempt public pages.
 METRIKA_IFRAME_TEST_MODE = os.getenv("METRIKA_IFRAME_TEST_MODE", "True").strip().lower() in (

@@ -45,3 +45,22 @@
   border: 1px solid rgba(47,111,237,.35);
   box-shadow: 0 .25rem 1rem rgba(0,0,0,.06);
 }
+
+/* Главное меню: единый вид, активная страница */
+.navbar .nav-menu-link{
+  border-radius: .5rem;
+  padding-left: .55rem;
+  padding-right: .55rem;
+}
+.navbar .nav-menu-link:hover{
+  background: rgba(47,111,237,.08);
+}
+.navbar .nav-menu-link.active{
+  color: var(--soft-blue) !important;
+  font-weight: 600;
+  background: rgba(47,111,237,.1);
+}
+.navbar .nav-menu-link .bi{
+  font-size: 1.05rem;
+  opacity: .9;
+}

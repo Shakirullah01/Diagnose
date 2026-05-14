@@ -165,6 +165,89 @@ class SurveySession(models.Model):
         return f"{self.survey_type.slug} ({self.started_at:%Y-%m-%d})"
 
 
+class SurveyReminder(models.Model):
+    """
+    Напоминание родителю о повторном прохождении опроса для ребёнка.
+
+    Email-рассылка пока не реализована: поле ``notification_sent_at`` зарезервировано
+    под будущую отправку через SMTP (например, Yandex Mail или Gmail).
+    """
+
+    STATUS_ACTIVE = "active"
+    STATUS_COMPLETED = "completed"
+    STATUS_DISMISSED = "dismissed"
+    STATUS_CHOICES = [
+        (STATUS_ACTIVE, "Активно"),
+        (STATUS_COMPLETED, "Выполнено"),
+        (STATUS_DISMISSED, "Скрыто"),
+    ]
+
+    parent = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="survey_reminders",
+        verbose_name="Родитель",
+    )
+    child_profile = models.ForeignKey(
+        ChildProfile,
+        on_delete=models.CASCADE,
+        related_name="survey_reminders",
+        verbose_name="Анкета ребёнка",
+    )
+    survey_type = models.ForeignKey(
+        SurveyType,
+        on_delete=models.CASCADE,
+        related_name="survey_reminders",
+        verbose_name="Тип опроса",
+    )
+    last_completed_date = models.DateField(verbose_name="Дата последнего завершения")
+    next_survey_date = models.DateField(verbose_name="Рекомендуемая дата повторного прохождения", db_index=True)
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_ACTIVE,
+        db_index=True,
+        verbose_name="Статус",
+    )
+    last_risk_level = models.CharField(
+        max_length=10,
+        blank=True,
+        verbose_name="Уровень риска (снимок, если есть)",
+    )
+    result_excerpt = models.CharField(
+        max_length=500,
+        blank=True,
+        verbose_name="Краткий снимок результата",
+    )
+    last_session = models.ForeignKey(
+        "SurveySession",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reminder_records",
+        verbose_name="Последняя завершённая сессия",
+    )
+    notification_sent_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Отправлено уведомление (email, будущее SMTP)",
+        help_text="Заполняется после внедрения рассылки (Yandex Mail SMTP / Gmail SMTP и т.п.).",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Создано")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Обновлено")
+
+    class Meta:
+        ordering = ["next_survey_date", "id"]
+        verbose_name = "Напоминание о повторном опросе"
+        verbose_name_plural = "Напоминания о повторных опросах"
+        indexes = [
+            models.Index(fields=["parent", "status", "next_survey_date"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.parent_id} / {self.child_profile_id} / {self.survey_type.slug} → {self.next_survey_date}"
+
+
 class Answer(models.Model):
     session = models.ForeignKey(SurveySession, on_delete=models.CASCADE, related_name="answers")
     question = models.ForeignKey(Question, on_delete=models.PROTECT)

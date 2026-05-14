@@ -11,6 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="{% static 'css/styles.css' %}" rel="stylesheet">
 
     <!-- Yandex.Metrika counter -->
@@ -52,33 +53,38 @@
           <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="mainNav">
-          <ul class="navbar-nav ms-auto align-items-lg-center mb-2 mb-lg-0">
+          <ul class="navbar-nav ms-auto align-items-lg-center mb-2 mb-lg-0 gap-lg-1">
             {% if user.is_authenticated and user.is_specialist %}
               <li class="nav-item">
-                <a class="nav-link fw-semibold text-primary" href="{% url 'specialist_dashboard' %}">Панель</a>
+                <a class="nav-link fw-semibold text-primary" href="{% url 'specialist_dashboard' %}"><i class="bi bi-speedometer2 me-1" aria-hidden="true"></i>Панель</a>
               </li>
               <li class="nav-item">
-                <a class="nav-link" href="{% url 'specialist_dashboard' %}">Кейсы</a>
+                <a class="nav-link" href="{% url 'specialist_dashboard' %}"><i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Кейсы</a>
               </li>
               <li class="nav-item">
-                <a class="nav-link" href="{% url 'specialist_dashboard' %}?risk=risk">Риски</a>
+                <a class="nav-link" href="{% url 'specialist_dashboard' %}?risk=risk"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Риски</a>
               </li>
             {% else %}
               <li class="nav-item">
-                <a class="nav-link" href="{% url 'home' %}">Главная</a>
+                <a class="nav-link nav-menu-link d-inline-flex align-items-center gap-1{% if request.path == '/' %} active{% endif %}" href="{% url 'home' %}"><i class="bi bi-house-door" aria-hidden="true"></i><span>Главная</span></a>
+              </li>
+              {% if user.is_authenticated and user.role == 'parent' and not user.is_specialist %}
+                <li class="nav-item">
+                  <a class="nav-link nav-menu-link d-inline-flex align-items-center gap-1{% if '/parent/' in request.path or '/child/' in request.path %} active{% endif %}" href="{% url 'parent_dashboard' %}"><i class="bi bi-person-circle" aria-hidden="true"></i><span>Личный кабинет</span></a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link nav-menu-link d-inline-flex align-items-center gap-1" href="{% url 'home' %}#surveys"><i class="bi bi-clipboard2-pulse" aria-hidden="true"></i><span>Опросы</span></a>
+                </li>
+              {% else %}
+                <li class="nav-item">
+                  <a class="nav-link nav-menu-link d-inline-flex align-items-center gap-1" href="{% url 'home' %}#surveys"><i class="bi bi-clipboard2-pulse" aria-hidden="true"></i><span>Опросы</span></a>
+                </li>
+              {% endif %}
+              <li class="nav-item">
+                <a class="nav-link nav-menu-link d-inline-flex align-items-center gap-1" href="{% url 'home' %}#about"><i class="bi bi-info-circle" aria-hidden="true"></i><span>О системе</span></a>
               </li>
               <li class="nav-item">
-                <a class="nav-link" href="{% url 'home' %}#about">О системе</a>
-              </li>
-              <li class="nav-item">
-                {% if user.is_authenticated %}
-                  <a class="nav-link" href="{% url 'parent_dashboard' %}">Опросы</a>
-                {% else %}
-                  <a class="nav-link" href="{% url 'home' %}#surveys">Опросы</a>
-                {% endif %}
-              </li>
-              <li class="nav-item">
-                <a class="nav-link" href="{% url 'home' %}#how-it-works">Инструкция</a>
+                <a class="nav-link nav-menu-link d-inline-flex align-items-center gap-1" href="{% url 'home' %}#how-it-works"><i class="bi bi-journal-text" aria-hidden="true"></i><span>Инструкция</span></a>
               </li>
             {% endif %}
 
@@ -86,7 +92,7 @@
               {% if user.is_authenticated %}
                 <form method="post" action="{% url 'logout' %}" class="m-0">
                   {% csrf_token %}
-                  <button type="submit" class="btn btn-outline-primary btn-sm rounded-4">Выйти</button>
+                  <button type="submit" class="btn btn-outline-primary btn-sm rounded-4 d-inline-flex align-items-center gap-1"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>Выйти</span></button>
                 </form>
               {% else %}
                 <div class="d-flex gap-2 align-items-center">

@@ -168,7 +168,13 @@
     <section id="surveys" class="pb-5">
       <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
         <h2 class="h4 fw-semibold mb-0">Доступные опросы</h2>
-        <div class="text-muted small">Опросы подбираются по возрасту ребёнка</div>
+        <div class="text-muted small">
+          {% if user.is_authenticated and user.role == 'parent' and not user.is_specialist %}
+            Пройдите опросы из личного кабинета — там выберите ребёнка, возраст подставится автоматически.
+          {% else %}
+            Опросы подбираются по возрасту ребёнка; гостевой режим — без сохранения в кабинете.
+          {% endif %}
+        </div>
       </div>
 
       <div class="row g-3">
@@ -179,7 +185,11 @@
               <div class="text-muted small mb-3">2–16 месяцев</div>
               <div class="fw-semibold mb-2">Что помогает оценить</div>
               <div class="text-muted small">Развитие бытовых и повседневных навыков.</div>
-              <a class="btn btn-outline-primary btn-sm rounded-4 mt-3" href="{% url 'survey_start' 'kdi' %}">Пройти как гость</a>
+              {% if user.is_authenticated and user.role == 'parent' and not user.is_specialist %}
+                <a class="btn btn-primary btn-sm rounded-4 mt-3" href="{% url 'parent_dashboard' %}"><i class="bi bi-person-circle me-1" aria-hidden="true"></i>В кабинет — выбрать ребёнка</a>
+              {% else %}
+                <a class="btn btn-outline-primary btn-sm rounded-4 mt-3" href="{% url 'survey_start' 'kdi' %}">Пройти как гость</a>
+              {% endif %}
             </div>
           </div>
         </div>
@@ -190,7 +200,11 @@
               <div class="text-muted small mb-3">14–42 месяца</div>
               <div class="fw-semibold mb-2">Что помогает оценить</div>
               <div class="text-muted small">Навыки и поведение ребёнка.</div>
-              <a class="btn btn-outline-primary btn-sm rounded-4 mt-3" href="{% url 'survey_start' 'rcdi' %}">Пройти как гость</a>
+              {% if user.is_authenticated and user.role == 'parent' and not user.is_specialist %}
+                <a class="btn btn-primary btn-sm rounded-4 mt-3" href="{% url 'parent_dashboard' %}"><i class="bi bi-person-circle me-1" aria-hidden="true"></i>В кабинет — выбрать ребёнка</a>
+              {% else %}
+                <a class="btn btn-outline-primary btn-sm rounded-4 mt-3" href="{% url 'survey_start' 'rcdi' %}">Пройти как гость</a>
+              {% endif %}
             </div>
           </div>
         </div>
@@ -201,7 +215,11 @@
               <div class="text-muted small mb-3">16–30 месяцев</div>
               <div class="fw-semibold mb-2">Что помогает оценить</div>
               <div class="text-muted small">Скрининг признаков аутизма.</div>
-              <a class="btn btn-outline-primary btn-sm rounded-4 mt-3" href="{% url 'survey_start' 'm-chat' %}">Пройти как гость</a>
+              {% if user.is_authenticated and user.role == 'parent' and not user.is_specialist %}
+                <a class="btn btn-primary btn-sm rounded-4 mt-3" href="{% url 'parent_dashboard' %}"><i class="bi bi-person-circle me-1" aria-hidden="true"></i>В кабинет — выбрать ребёнка</a>
+              {% else %}
+                <a class="btn btn-outline-primary btn-sm rounded-4 mt-3" href="{% url 'survey_start' 'm-chat' %}">Пройти как гость</a>
+              {% endif %}
             </div>
           </div>
         </div>
@@ -212,7 +230,11 @@
               <div class="text-muted small mb-3">0–36 месяцев</div>
               <div class="fw-semibold mb-2">Что помогает оценить</div>
               <div class="text-muted small">Ежедневные жизненные ситуации.</div>
-              <a class="btn btn-outline-primary btn-sm rounded-4 mt-3" href="{% url 'survey_start' 'ezhs' %}">Пройти как гость</a>
+              {% if user.is_authenticated and user.role == 'parent' and not user.is_specialist %}
+                <a class="btn btn-primary btn-sm rounded-4 mt-3" href="{% url 'parent_dashboard' %}"><i class="bi bi-person-circle me-1" aria-hidden="true"></i>В кабинет — выбрать ребёнка</a>
+              {% else %}
+                <a class="btn btn-outline-primary btn-sm rounded-4 mt-3" href="{% url 'survey_start' 'ezhs' %}">Пройти как гость</a>
+              {% endif %}
             </div>
           </div>
         </div>
