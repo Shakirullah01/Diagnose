@@ -82,7 +82,7 @@
               {% endif %}
 
               <button type="submit" class="btn btn-primary btn-lg rounded-4 w-100">
-                {% if guest_mode %}Продолжить к опросу{% else %}Начать опрос{% endif %}
+                {% if guest_mode %}Перейти к опросу{% else %}Начать опрос{% endif %}
               </button>
             </form>
 
@@ -112,6 +112,11 @@
     .radio-row:hover {
       border-color: rgba(47,111,237,.45);
       background: rgba(47,111,237,.04);
+    }
+    .radio-row:has(input:checked) {
+      border-color: #2f6fed;
+      background: rgba(47,111,237,.12);
+      box-shadow: 0 0 0 .2rem rgba(47,111,237,.15);
     }
   </style>
 {% endblock %}

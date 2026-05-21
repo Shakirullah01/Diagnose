@@ -217,7 +217,7 @@
 
                   <div class="card rounded-4 border-0 shadow-sm mb-0">
                     <div class="card-body p-4">
-                      <h3 class="h6 fw-semibold text-primary mb-3">Родители и образование</h3>
+                      <h3 class="h6 fw-semibold text-primary mb-3">5. Родители и образование</h3>
                       <div class="row g-3 mb-3">
                         <div class="col-12 col-md-4">
                           <label class="form-label">{{ child_form.mother_age.label }}</label>
@@ -235,8 +235,9 @@
                           {{ child_form.caregiver_age.errors }}
                         </div>
                       </div>
+                      <p class="small text-muted mb-3">Укажите уровень образования (при желании).</p>
                       <div class="mb-3">
-                        <label class="form-label">{{ child_form.mother_education.label }}</label>
+                        <div class="fw-semibold mb-2">{{ child_form.mother_education.label }}</div>
                         <div class="radio-list">
                           {% for choice in child_form.mother_education %}
                             <label class="radio-row" for="{{ choice.id_for_label }}">
@@ -248,7 +249,7 @@
                         {{ child_form.mother_education.errors }}
                       </div>
                       <div class="mb-3">
-                        <label class="form-label">{{ child_form.father_education.label }}</label>
+                        <div class="fw-semibold mb-2">{{ child_form.father_education.label }}</div>
                         <div class="radio-list">
                           {% for choice in child_form.father_education %}
                             <label class="radio-row" for="{{ choice.id_for_label }}">
@@ -260,7 +261,7 @@
                         {{ child_form.father_education.errors }}
                       </div>
                       <div class="mb-0">
-                        <label class="form-label">{{ child_form.caregiver_education.label }}</label>
+                        <div class="fw-semibold mb-2">{{ child_form.caregiver_education.label }}</div>
                         <div class="radio-list">
                           {% for choice in child_form.caregiver_education %}
                             <label class="radio-row" for="{{ choice.id_for_label }}">
@@ -346,6 +347,15 @@
     .radio-row:hover {
       border-color: rgba(47,111,237,.45);
       background: rgba(47,111,237,.04);
+    }
+    .radio-row:has(input:checked) {
+      border-color: #2f6fed;
+      background: rgba(47,111,237,.12);
+      box-shadow: 0 0 0 .2rem rgba(47,111,237,.15);
+    }
+    .radio-row:has(input:checked) span {
+      color: #1f4db8;
+      font-weight: 600;
     }
   </style>
 {% endblock %}

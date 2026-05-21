@@ -1,5 +1,6 @@
 from collections import defaultdict
 
+from .age_utils import format_ezhs_skill_age_label
 from .ejs_text import is_ezhs_legacy_change_question, is_ezhs_satisfaction_question
 
 STATUS_CALM = "calm"
@@ -136,31 +137,45 @@ def build_ejs_result(
         satisfaction_score = None
         question_rows = []
 
-        for ans in items:
+        skill_answers = [
+            ans
+            for ans in items
+            if not is_ezhs_legacy_change_question(ans.question.text)
+            and not is_ezhs_satisfaction_question(ans.question.text)
+        ]
+        for idx, ans in enumerate(skill_answers):
             q_text = ans.question.text
-            if is_ezhs_legacy_change_question(q_text):
-                continue
             value = _normalized_answer_value(ans)
 
-            if is_ezhs_satisfaction_question(q_text):
-                parsed_sat = _parse_satisfaction_score(ans)
-                if parsed_sat is not None:
-                    satisfaction_score = parsed_sat
-            elif value in counts:
+            if value in counts:
                 counts[value] += 1
+
+            next_min = None
+            if idx + 1 < len(skill_answers):
+                next_min = skill_answers[idx + 1].question.age_min_months
+            age_label = format_ezhs_skill_age_label(
+                ans.question.age_min_months,
+                ans.question.age_max_months,
+                next_min,
+            )
 
             question_rows.append(
                 {
                     "order": ans.question.order,
                     "text": q_text,
-                    "age_label": (
-                        f"от {ans.question.age_min_months} мес."
-                        if ans.question.age_min_months is not None
-                        else "—"
-                    ),
+                    "age_label": age_label or "—",
                     "answer_text": ans.selected_option.text if ans.selected_option else "—",
                 }
             )
+
+        for ans in items:
+            q_text = ans.question.text
+            if is_ezhs_legacy_change_question(q_text):
+                continue
+            if is_ezhs_satisfaction_question(q_text):
+                parsed_sat = _parse_satisfaction_score(ans)
+                if parsed_sat is not None:
+                    satisfaction_score = parsed_sat
 
         status_code = _status_for_routine(counts)
         parent_wants = discussion_by_name.get(routine_name)

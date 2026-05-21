@@ -18,6 +18,27 @@ def calculate_age_months_float(birth_date: date_type, *, today: date_type | None
     return round(days / (365.25 / 12), 2)
 
 
+def format_ezhs_skill_age_label(
+    age_min_months: int | None,
+    age_max_months: int | None = None,
+    next_age_min_months: int | None = None,
+) -> str:
+    """Человекочитаемый диапазон возраста появления навыка для ЕЖС."""
+    if age_min_months is None and age_max_months is None:
+        return ""
+    if age_min_months is not None and age_max_months is not None:
+        return f"Возраст появления навыка: {age_min_months}–{age_max_months} мес."
+    if age_min_months is not None:
+        if next_age_min_months is not None and next_age_min_months > age_min_months:
+            upper = int(next_age_min_months) - 1
+            if upper >= age_min_months:
+                return f"Возраст появления навыка: {age_min_months}–{upper} мес."
+        return f"Возраст появления навыка: от {age_min_months} мес."
+    if age_max_months is not None:
+        return f"Возраст появления навыка: до {age_max_months} мес."
+    return ""
+
+
 def gender_for_display(gender: str | None) -> str:
     if not gender:
         return "—"

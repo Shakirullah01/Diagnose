@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load survey_extras %}
 
 {% block title %}{{ survey_title }} | Опросник{% endblock %}
 
@@ -45,7 +46,7 @@
           </div>
         {% endif %}
 
-        <div class="card rounded-4 border-0 shadow-sm mb-3 sticky-top" style="top:74px; z-index:5;">
+        <div id="surveyProgressBar" class="card rounded-4 border-0 shadow-sm mb-3 survey-progress-sticky">
           <div class="card-body">
             <div class="d-flex align-items-center justify-content-between mb-2">
               <div class="fw-semibold">Прогресс</div>
@@ -62,6 +63,35 @@
             </div>
           </div>
         </div>
+
+        {% if survey_slug == 'ezhs' and page == 1 %}
+          <div class="card rounded-4 border-0 shadow-sm mb-3">
+            <div class="card-body p-4 p-lg-5">
+              <h2 class="h5 fw-semibold mb-3">Диагностика ЕЖС</h2>
+              <p class="text-muted mb-3">
+                Диагностика ЕЖС (естественных жизненных ситуаций) — это процесс оценки функционирования ребёнка
+                в повседневных активностях, которые происходят в его обычной жизни каждый день.
+              </p>
+              <p class="text-muted mb-3">
+                Цель такой диагностики — выяснить трудности, с которыми сталкивается ребёнок, и определить его
+                ресурсы для их преодоления.
+              </p>
+              <p class="mb-2">К естественным жизненным ситуациям могут относиться:</p>
+              <ul class="text-muted mb-3">
+                <li>приём пищи</li>
+                <li>самостоятельная и совместная игра</li>
+                <li>прогулка</li>
+                <li>купание</li>
+                <li>подготовка ко сну</li>
+                <li>время, когда ребёнок играет один</li>
+              </ul>
+              <p class="text-muted mb-0">
+                Диагностика ЕЖС позволяет собрать информацию о навыках, которые ребёнок демонстрирует или испытывает
+                трудности при выполнении ежедневных привычных активностей.
+              </p>
+            </div>
+          </div>
+        {% endif %}
 
         {% if survey_slug == 'ezhs' and routine_page_name %}
           <div class="card rounded-4 border-0 shadow-sm mb-3">
@@ -96,6 +126,8 @@
             <input type="hidden" name="page" value="{{ page }}">
           {% endif %}
 
+          <div class="row g-4">
+            <div class="col-12 col-lg-8">
           <div class="vstack gap-3">
             {% if not survey_type %}
               <div class="alert alert-warning rounded-4">
@@ -104,30 +136,19 @@
               </div>
             {% endif %}
 
-            {% if scale_options %}
-              <div class="card rounded-4 border-0 shadow-sm">
-                <div class="card-body p-4">
-                  <h2 class="h6 fw-semibold mb-3">Выберите один вариант ответа:</h2>
-                  <ul class="list-unstyled mb-0 survey-scale-legend vstack gap-2">
-                    {% for option in scale_options %}
-                      <li class="d-flex gap-2 align-items-start survey-scale-legend-item rounded-3 border px-3 py-2 bg-light">
-                        <span class="badge text-bg-light border flex-shrink-0">{{ option.value }}</span>
-                        <span class="small text-body">{{ option.text }}</span>
-                      </li>
-                    {% endfor %}
-                  </ul>
-                </div>
-              </div>
-            {% endif %}
-
             {% for question in questions %}
               <div class="card rounded-4 border-0 shadow-sm">
                 <div class="card-body p-4">
-                  <div class="fw-semibold mb-3 d-flex gap-2 align-items-start">
-                    <span class="question-number">
-                      {% if survey_slug == 'ezhs' %}{{ forloop.counter }}.{% else %}{{ first_index|add:forloop.counter0 }}.{% endif %}
-                    </span>
-                    <span>{{ question.text }}</span>
+                  <div class="mb-3">
+                    <div class="fw-semibold d-flex gap-2 align-items-start">
+                      <span class="question-number">
+                        {% if survey_slug == 'ezhs' %}{{ forloop.counter }}.{% else %}{{ first_index|add:forloop.counter0 }}.{% endif %}
+                      </span>
+                      <span>{{ question.text }}</span>
+                    </div>
+                    {% if survey_slug == 'ezhs' and question.ezhs_age_display %}
+                      <div class="small text-muted ms-4 ps-2 mt-1">{{ question.ezhs_age_display }}</div>
+                    {% endif %}
                   </div>
 
                   <div class="d-flex gap-2 flex-wrap">
@@ -223,11 +244,6 @@
                       {% endif %}
                     {% endwith %}
                   {% endif %}
-                  {% if not scale_options and survey_slug != 'ezhs' and survey_slug != 'm-chat' %}
-                    <div class="small text-muted mt-2">
-                      Варианты ответа выше отмечены цифрами.
-                    </div>
-                  {% endif %}
                 </div>
               </div>
             {% empty %}
@@ -240,6 +256,39 @@
                 </div>
               </div>
             {% endfor %}
+          </div>
+            </div>
+
+            {% if scale_options or survey_slug == 'ezhs' or survey_slug == 'm-chat' %}
+            <div class="col-12 col-lg-4 survey-answer-help-col">
+              <div class="survey-answer-help card rounded-4 border-0 shadow-sm">
+                <div class="card-body p-4">
+                  <h2 class="h6 fw-semibold mb-3">Что означают ответы</h2>
+                  {% if scale_options %}
+                    <ul class="list-unstyled mb-0 vstack gap-2">
+                      {% for option in scale_options %}
+                        <li class="d-flex gap-2 align-items-start rounded-3 border px-3 py-2 bg-light">
+                          <span class="badge text-bg-light border flex-shrink-0">{{ option.value }}</span>
+                          <span class="small text-body mb-0">{{ option.text }}</span>
+                        </li>
+                      {% endfor %}
+                    </ul>
+                  {% elif survey_slug == 'm-chat' %}
+                    <p class="small text-muted mb-2"><strong>Да</strong> — ответ соответствует описанию в вопросе.</p>
+                    <p class="small text-muted mb-0"><strong>Нет</strong> — такое поведение обычно не наблюдается.</p>
+                  {% elif survey_slug == 'ezhs' %}
+                    <ul class="list-unstyled small text-muted mb-2">
+                      <li class="mb-1"><strong>Часто</strong> — ребёнок делает это регулярно</li>
+                      <li class="mb-1"><strong>Редко</strong> — делает иногда</li>
+                      <li class="mb-1"><strong>Ещё не делает</strong> — пока не умеет или не делает</li>
+                      <li class="mb-0"><strong>Уже не делает</strong> — раньше делал, но сейчас перерос</li>
+                    </ul>
+                    <p class="small text-muted mb-0">1 — совсем не удовлетворён, 5 — полностью удовлетворён (для вопросов об удовлетворённости).</p>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+            {% endif %}
           </div>
 
           <div class="d-flex flex-column flex-md-row gap-2 justify-content-between mt-4">
@@ -290,6 +339,69 @@
       }
     })();
   </script>
+  <script>
+    (function () {
+      var STICKY_GAP = 12;
+
+      function progressOccupiedHeight(progress) {
+        if (!progress) return 0;
+        var mb = parseFloat(window.getComputedStyle(progress).marginBottom) || 0;
+        return progress.offsetHeight + mb;
+      }
+
+      function updateHelpStickyTop() {
+        var root = document.documentElement;
+        var nav = document.querySelector('nav.navbar.sticky-top');
+        var progress = document.getElementById('surveyProgressBar');
+        var navH = nav ? nav.offsetHeight : 56;
+        var fallbackTop = navH + progressOccupiedHeight(progress) + STICKY_GAP;
+
+        if (window.innerWidth < 992 || !progress) {
+          root.style.setProperty('--survey-help-sticky-top', fallbackTop + 'px');
+          return;
+        }
+
+        var progressBottom = progress.getBoundingClientRect().bottom;
+        var topPx = Math.max(fallbackTop, Math.ceil(progressBottom) + STICKY_GAP);
+        root.style.setProperty('--survey-help-sticky-top', topPx + 'px');
+      }
+
+      function updateSurveyStickyLayout() {
+        var root = document.documentElement;
+        var nav = document.querySelector('nav.navbar.sticky-top');
+        var progress = document.getElementById('surveyProgressBar');
+        var navH = nav ? nav.offsetHeight : 56;
+        root.style.setProperty('--survey-navbar-offset', navH + 'px');
+        root.style.setProperty('--survey-progress-height', progressOccupiedHeight(progress) + 'px');
+        root.style.setProperty('--survey-sticky-gap', STICKY_GAP + 'px');
+        if (progress) {
+          progress.style.top = navH + 'px';
+        }
+        updateHelpStickyTop();
+      }
+
+      var scrollScheduled = false;
+      function onScrollOrResize() {
+        if (scrollScheduled) return;
+        scrollScheduled = true;
+        requestAnimationFrame(function () {
+          scrollScheduled = false;
+          updateHelpStickyTop();
+        });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', updateSurveyStickyLayout);
+      } else {
+        updateSurveyStickyLayout();
+      }
+      window.addEventListener('resize', function () {
+        updateSurveyStickyLayout();
+      });
+      window.addEventListener('load', updateSurveyStickyLayout);
+      window.addEventListener('scroll', onScrollOrResize, { passive: true });
+    })();
+  </script>
   <style>
     .question-number {
       min-width: 1.7rem;
@@ -337,6 +449,34 @@
       line-height: 1.2;
       text-align: center;
       border-radius: 999px;
+    }
+    .survey-progress-sticky {
+      position: sticky;
+      top: var(--survey-navbar-offset, 56px);
+      z-index: 30;
+      background-color: #fff;
+    }
+    @media (min-width: 992px) {
+      .survey-answer-help-col {
+        position: sticky;
+        top: var(--survey-help-sticky-top, 160px);
+        z-index: 25;
+        align-self: flex-start;
+      }
+      .survey-answer-help {
+        max-height: calc(100vh - var(--survey-help-sticky-top, 160px) - 16px);
+        overflow-y: auto;
+      }
+    }
+    @media (max-width: 991.98px) {
+      .survey-answer-help-col {
+        position: static;
+      }
+      .survey-answer-help {
+        max-height: none;
+        overflow: visible;
+        margin-top: .5rem;
+      }
     }
   </style>
 {% endblock %}

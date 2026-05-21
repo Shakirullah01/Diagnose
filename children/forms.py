@@ -12,9 +12,10 @@ CAREGIVER_AGE_MAX = 95
 DEFAULT_BIRTH_WEEK = 40
 
 
-def _education_level_field(instance: ChildProfile, name: str) -> forms.TypedChoiceField:
-    """Выпадающий список уровня образования (без «---------»), с пунктом «Не указано»."""
-    fld_meta = ChildProfile._meta.get_field(name)
+def _education_level_field(
+    instance: ChildProfile, name: str, *, short_label: str
+) -> forms.TypedChoiceField:
+    """Уровень образования: радиокнопки без дублирования слова «образование» в подписи."""
     choices: list[tuple[str, str]] = [("", "Не указано")] + [
         (str(pk), lbl) for pk, lbl in ChildProfile.EDUCATION_CHOICES
     ]
@@ -27,11 +28,11 @@ def _education_level_field(instance: ChildProfile, name: str) -> forms.TypedChoi
         return int(x)
 
     return forms.TypedChoiceField(
-        label=fld_meta.verbose_name,
+        label=short_label,
         required=False,
         choices=choices,
         coerce=_coerce_edu,
-        widget=forms.Select(attrs={"class": "form-select rounded-4"}),
+        widget=forms.RadioSelect(attrs={"class": "form-check-input"}),
         initial=initial,
     )
 
@@ -149,8 +150,15 @@ class ChildProfileForm(forms.ModelForm):
                 self.fields["gender"].initial = "female"
             self.fields["seizures"].initial = "true" if self.instance.seizures else "false"
 
-        for name in ("mother_education", "father_education", "caregiver_education"):
-            self.fields[name] = _education_level_field(self.instance, name)
+        self.fields["mother_education"] = _education_level_field(
+            self.instance, "mother_education", short_label="Мать"
+        )
+        self.fields["father_education"] = _education_level_field(
+            self.instance, "father_education", short_label="Отец"
+        )
+        self.fields["caregiver_education"] = _education_level_field(
+            self.instance, "caregiver_education", short_label="Ухаживающий"
+        )
 
     def clean_child_name(self):
         name = (self.cleaned_data.get("child_name") or "").strip()

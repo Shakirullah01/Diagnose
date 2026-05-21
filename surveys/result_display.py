@@ -19,11 +19,11 @@ KID_RADAR_ORDER = ("COG", "MOT", "LAN", "SEL", "SOC")
 RCDI_RADAR_ORDER = ("SO", "SE", "GR", "FI", "EX", "LA")
 
 RADAR_LABELS_KID = {
-    "COG": "Когнитивное",
-    "MOT": "Движение",
-    "LAN": "Речь",
+    "COG": "Когнитивное развитие",
+    "MOT": "Двигательное развитие",
+    "LAN": "Развитие речи",
     "SEL": "Самообслуживание",
-    "SOC": "Социальное",
+    "SOC": "Социальное взаимодействие",
 }
 
 RADAR_LABELS_RCDI = {

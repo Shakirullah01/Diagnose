@@ -13,8 +13,8 @@
             <span class="badge text-bg-primary-subtle text-primary rounded-pill mb-3">Для родителей • Онлайн-опросы</span>
             <h1 class="display-6 fw-semibold mb-3">Система ранней диагностики развития ребёнка</h1>
             <p class="lead text-muted mb-4">
-              Этот сервис помогает оценить, как ребёнок ведёт себя в обычных жизненных ситуациях.
-              Опросы можно пройти онлайн, а результаты — обсудить со специалистом при необходимости.
+              Этот сервис помогает оценить уровень развития ребенка раннего возраста. Опросы можно пройти онлайн,
+              а результаты — обсудить со специалистом при необходимости.
             </p>
 
             <div class="d-flex flex-wrap gap-2">
@@ -33,12 +33,12 @@
                     <div class="flex-fill">
                       <div class="fw-semibold mb-1">Что дальше</div>
                       <div class="text-muted small">
-                        Вы отвечаете на вопросы, видите результат и при желании отправляете его специалисту.
+                        Вы отвечаете на вопросы, получаете результат и, при желании, отправляете его специалисту.
                       </div>
                     </div>
                     <div class="flex-fill">
-                      <div class="fw-semibold mb-1">Конфиденциальность</div>
-                      <div class="text-muted small">Вы сами решаете, нужно ли обсуждение с врачом.</div>
+                      <div class="fw-semibold mb-1">Ваш выбор</div>
+                      <div class="text-muted small">Вы сами решаете, нужно ли обсуждение со специалистом.</div>
                     </div>
                   </div>
                 </div>
@@ -70,8 +70,8 @@
             <div class="card-body p-4 p-lg-5">
               <h2 class="h4 fw-semibold mb-3">Что это за система</h2>
               <p class="text-muted mb-4">
-                Этот сервис создан для родителей, чтобы понятнее увидеть сильные стороны и те навыки, которым нужно
-                уделить больше внимания. Вопросы подбираются с учетом возраста ребёнка.
+                Этот сервис создан для родителей, чтобы понятнее увидеть сильные стороны ребенка и те навыки,
+                которым нужно уделить больше внимания. Вопросы подбираются с учетом возраста ребёнка.
               </p>
               <div class="row g-3">
                 <div class="col-12 col-md-4">
@@ -83,7 +83,7 @@
                 <div class="col-12 col-md-4">
                   <div class="p-3 rounded-4 bg-soft h-100">
                     <div class="fw-semibold mb-1">Какая польза</div>
-                    <div class="text-muted small">Понятный разбор и простые рекомендации.</div>
+                    <div class="text-muted small">Понятный разбор по сферам развития.</div>
                   </div>
                 </div>
                 <div class="col-12 col-md-4">
@@ -150,7 +150,7 @@
             <div class="col-12 col-md-4">
               <div class="p-3 rounded-4 bg-soft h-100">
                 <div class="fw-semibold">5. Получите результат</div>
-                <div class="text-muted small mt-1">Понятный разбор по сферам.</div>
+                <div class="text-muted small mt-1">Понятный разбор по сферам развития.</div>
               </div>
             </div>
             <div class="col-12 col-md-4">
@@ -199,7 +199,7 @@
               <div class="fw-semibold text-primary mb-2">RCDI</div>
               <div class="text-muted small mb-3">14–42 месяца</div>
               <div class="fw-semibold mb-2">Что помогает оценить</div>
-              <div class="text-muted small">Навыки и поведение ребёнка.</div>
+              <div class="text-muted small">Развитие бытовых и повседневных навыков, поведение ребенка.</div>
               {% if user.is_authenticated and user.role == 'parent' and not user.is_specialist %}
                 <a class="btn btn-primary btn-sm rounded-4 mt-3" href="{% url 'parent_dashboard' %}"><i class="bi bi-person-circle me-1" aria-hidden="true"></i>В кабинет — выбрать ребёнка</a>
               {% else %}
@@ -214,7 +214,7 @@
               <div class="fw-semibold text-primary mb-2">M-CHAT</div>
               <div class="text-muted small mb-3">16–30 месяцев</div>
               <div class="fw-semibold mb-2">Что помогает оценить</div>
-              <div class="text-muted small">Скрининг признаков аутизма.</div>
+              <div class="text-muted small">Ранняя диагностика рисков развития аутизма.</div>
               {% if user.is_authenticated and user.role == 'parent' and not user.is_specialist %}
                 <a class="btn btn-primary btn-sm rounded-4 mt-3" href="{% url 'parent_dashboard' %}"><i class="bi bi-person-circle me-1" aria-hidden="true"></i>В кабинет — выбрать ребёнка</a>
               {% else %}
@@ -229,7 +229,7 @@
               <div class="fw-semibold text-primary mb-2">ЕЖС</div>
               <div class="text-muted small mb-3">0–36 месяцев</div>
               <div class="fw-semibold mb-2">Что помогает оценить</div>
-              <div class="text-muted small">Ежедневные жизненные ситуации.</div>
+              <div class="text-muted small">Поведение ребенка в повседневных жизненных ситуациях дома, вне дома и в обществе.</div>
               {% if user.is_authenticated and user.role == 'parent' and not user.is_specialist %}
                 <a class="btn btn-primary btn-sm rounded-4 mt-3" href="{% url 'parent_dashboard' %}"><i class="bi bi-person-circle me-1" aria-hidden="true"></i>В кабинет — выбрать ребёнка</a>
               {% else %}

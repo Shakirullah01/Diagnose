@@ -226,19 +226,41 @@
                     {{ form.caregiver_age.errors }}
                   </div>
                 </div>
+                <p class="small text-muted mb-3">Укажите уровень образования (при желании).</p>
                 <div class="mb-3">
-                  <label class="form-label" for="{{ form.mother_education.id_for_label }}">{{ form.mother_education.label }}</label>
-                  {{ form.mother_education }}
+                  <div class="fw-semibold mb-2">{{ form.mother_education.label }}</div>
+                  <div class="radio-list">
+                    {% for choice in form.mother_education %}
+                      <label class="radio-row" for="{{ choice.id_for_label }}">
+                        {{ choice.tag }}
+                        <span>{{ choice.choice_label }}</span>
+                      </label>
+                    {% endfor %}
+                  </div>
                   {{ form.mother_education.errors }}
                 </div>
                 <div class="mb-3">
-                  <label class="form-label" for="{{ form.father_education.id_for_label }}">{{ form.father_education.label }}</label>
-                  {{ form.father_education }}
+                  <div class="fw-semibold mb-2">{{ form.father_education.label }}</div>
+                  <div class="radio-list">
+                    {% for choice in form.father_education %}
+                      <label class="radio-row" for="{{ choice.id_for_label }}">
+                        {{ choice.tag }}
+                        <span>{{ choice.choice_label }}</span>
+                      </label>
+                    {% endfor %}
+                  </div>
                   {{ form.father_education.errors }}
                 </div>
                 <div>
-                  <label class="form-label" for="{{ form.caregiver_education.id_for_label }}">{{ form.caregiver_education.label }}</label>
-                  {{ form.caregiver_education }}
+                  <div class="fw-semibold mb-2">{{ form.caregiver_education.label }}</div>
+                  <div class="radio-list">
+                    {% for choice in form.caregiver_education %}
+                      <label class="radio-row" for="{{ choice.id_for_label }}">
+                        {{ choice.tag }}
+                        <span>{{ choice.choice_label }}</span>
+                      </label>
+                    {% endfor %}
+                  </div>
                   {{ form.caregiver_education.errors }}
                 </div>
                 </div>
@@ -315,6 +337,15 @@
   .radio-row:hover {
     border-color: rgba(47,111,237,.45);
     background: rgba(47,111,237,.04);
+  }
+  .radio-row:has(input:checked) {
+    border-color: #2f6fed;
+    background: rgba(47,111,237,.12);
+    box-shadow: 0 0 0 .2rem rgba(47,111,237,.15);
+  }
+  .radio-row:has(input:checked) span {
+    color: #1f4db8;
+    font-weight: 600;
   }
 </style>
 {% endblock %}

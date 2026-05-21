@@ -16,7 +16,7 @@ from children.forms import ChildProfileForm
 from .kid_scoring import score_kid_session
 from .mchat_scoring import RISK_TEXTS, build_mchat_result, infer_answer_from_score, score_for_answer
 from .forms import GuestContactForm, GuestSurveyStartForm
-from .age_utils import calculate_age_months_float, gender_for_display
+from .age_utils import calculate_age_months_float, format_ezhs_skill_age_label, gender_for_display
 from .models import Answer, AnswerOption, Question, SpecialistNote, SurveySession, SurveyScaleOption, SurveyType
 from .rcdi_scoring import score_rcdi_session
 from .result_display import build_development_result_context
@@ -770,6 +770,20 @@ def survey_page(request, slug: str):
         first_index = start + 1 if total else 0
         last_index = min(end, total) if total else 0
 
+    if slug == "ezhs" and questions:
+        skill_questions = [
+            q
+            for q in questions
+            if not is_ezhs_satisfaction_question(q.text) and not is_ezhs_legacy_change_question(q.text)
+        ]
+        for idx, q in enumerate(skill_questions):
+            next_min = (
+                skill_questions[idx + 1].age_min_months if idx + 1 < len(skill_questions) else None
+            )
+            q.ezhs_age_display = format_ezhs_skill_age_label(
+                q.age_min_months, q.age_max_months, next_min
+            )
+
     child_summary = None
     if survey_session:
         if survey_session.child_profile:
@@ -898,18 +912,16 @@ def survey_result(request, slug: str, session_id: int):
             parent_discussion_requests=stored_disc,
         )
         routines_list = ezhs_pack.get("routines", [])
-        weak_routines = [
-            r for r in routines_list if (not r.get("is_empty")) and r.get("status_code") != "calm"
-        ]
+        answered_routines = [r for r in routines_list if not r.get("is_empty")]
         context.update(
             {
                 "ezhs_result": ezhs_pack,
                 "ezhs_routines": routines_list,
-                "ezhs_weak_routines": weak_routines,
+                "ezhs_discussion_routines": answered_routines,
                 "ezhs_problematic_count": ezhs_pack.get("problematic_routines_count", 0),
                 "ezhs_final_recommendation": ezhs_pack.get("final_recommendation", session.result_text),
                 "ezhs_key_signals": ezhs_pack.get("key_signals", {}),
-                "ezhs_show_discussion_form": bool(weak_routines),
+                "ezhs_show_discussion_form": bool(answered_routines),
             }
         )
     if slug == "m-chat":
