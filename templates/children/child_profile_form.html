@@ -283,23 +283,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/ru.js"></script>
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
-    var birthEl = document.getElementById('id_birth_date');
-    if (birthEl && typeof flatpickr !== 'undefined') {
-      flatpickr(birthEl, {
-        locale: (typeof flatpickr !== 'undefined' && flatpickr.l10ns && flatpickr.l10ns.ru) ? flatpickr.l10ns.ru : 'ru',
-        dateFormat: 'd.m.Y',
-        maxDate: 'today',
-        allowInput: false,
-        disableMobile: true,
-      });
-    }
-  });
-</script>
 <script>
   (function () {
     var phoneInput = document.getElementById('id_phone');

@@ -124,7 +124,15 @@
           </div>
           <div class="col-12 col-md-3">
             <label class="form-label small text-muted">Дата</label>
-            <input class="form-control rounded-4" type="date" name="history_date" value="{{ history_filter_date }}">
+            <input
+              class="form-control rounded-4 date-picker-ru"
+              type="text"
+              name="history_date"
+              value="{{ history_filter_date }}"
+              placeholder="дд.мм.гггг"
+              inputmode="numeric"
+              autocomplete="off"
+            >
           </div>
           <div class="col-12 col-md-2 d-flex align-items-end gap-2">
             <button class="btn btn-primary rounded-4" type="submit">Фильтр</button>

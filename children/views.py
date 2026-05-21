@@ -2,6 +2,8 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
+from config.date_parse import format_user_date, parse_user_date
+
 from .forms import ChildProfileForm
 from .models import ChildProfile
 from surveys.models import SurveySession
@@ -47,13 +49,14 @@ def parent_dashboard(request):
     )
     filter_child = (request.GET.get("history_child") or "").strip()
     filter_survey = (request.GET.get("history_survey") or "").strip()
-    filter_date = (request.GET.get("history_date") or "").strip()
+    filter_date_raw = (request.GET.get("history_date") or "").strip()
+    filter_date_parsed = parse_user_date(filter_date_raw)
     if filter_child.isdigit():
         history_qs = history_qs.filter(child_profile_id=int(filter_child))
     if filter_survey:
         history_qs = history_qs.filter(survey_type__slug=filter_survey)
-    if filter_date:
-        history_qs = history_qs.filter(completed_at__date=filter_date)
+    if filter_date_parsed:
+        history_qs = history_qs.filter(completed_at__date=filter_date_parsed)
 
     history_rows = []
     for s in history_qs[:100]:
@@ -83,7 +86,7 @@ def parent_dashboard(request):
             "history_rows": history_rows,
             "history_filter_child": filter_child,
             "history_filter_survey": filter_survey,
-            "history_filter_date": filter_date,
+            "history_filter_date": format_user_date(filter_date_parsed) if filter_date_parsed else filter_date_raw,
             "reminder_cards": reminder_cards,
         },
     )

@@ -2,6 +2,8 @@ from django import forms
 from django.conf import settings
 from django.utils import timezone
 
+from config.form_widgets import RUSSIAN_DATE_INPUT_FORMATS, russian_date_input_widget
+
 from .models import ChildProfile
 
 # Реалистичные границы возраста взрослых в анкете (лет).
@@ -81,15 +83,7 @@ class ChildProfileForm(forms.ModelForm):
         ]
         widgets = {
             "child_name": forms.TextInput(attrs={"class": "form-control", "placeholder": "Имя ребёнка"}),
-            "birth_date": forms.DateInput(
-                format="%d.%m.%Y",
-                attrs={
-                    "class": "form-control",
-                    "placeholder": "дд.мм.гггг",
-                    "inputmode": "numeric",
-                    "autocomplete": "bday",
-                },
-            ),
+            "birth_date": russian_date_input_widget(max_today=True),
             "address": forms.TextInput(attrs={"class": "form-control", "placeholder": "Адрес"}),
             "phone": forms.TextInput(
                 attrs={
@@ -133,8 +127,7 @@ class ChildProfileForm(forms.ModelForm):
         self.fields["filled_by"].error_messages["required"] = self.REQUIRED_MSG
         self.fields["gender"].error_messages["required"] = self.REQUIRED_MSG
         self.fields["birth_date"].help_text = "Выберите дату в календаре (формат дд.мм.гггг)."
-        fmts = list(getattr(settings, "DATE_INPUT_FORMATS", [])) or ["%d.%m.%Y", "%d.%m.%y", "%Y-%m-%d"]
-        self.fields["birth_date"].input_formats = fmts
+        self.fields["birth_date"].input_formats = RUSSIAN_DATE_INPUT_FORMATS
 
         # Неделя рождения по умолчанию — 40 (типичная доношенность).
         if self.instance.pk and self.instance.birth_week is not None:

@@ -4,6 +4,8 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from config.form_widgets import RUSSIAN_DATE_INPUT_FORMATS
+
 from .age_utils import calculate_age_months_float
 
 
@@ -11,7 +13,17 @@ class GuestSurveyStartForm(forms.Form):
     birth_date = forms.DateField(
         label="Дата рождения ребенка",
         required=True,
-        widget=forms.DateInput(attrs={"class": "form-control form-control-lg rounded-4", "type": "date"}),
+        input_formats=RUSSIAN_DATE_INPUT_FORMATS,
+        widget=forms.DateInput(
+            format="%d.%m.%Y",
+            attrs={
+                "class": "form-control form-control-lg rounded-4 date-picker-ru",
+                "placeholder": "дд.мм.гггг",
+                "inputmode": "numeric",
+                "autocomplete": "off",
+                "data-max-date": "today",
+            },
+        ),
     )
     gender = forms.ChoiceField(
         label="Пол ребенка",
