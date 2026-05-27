@@ -24,6 +24,13 @@ from .ejs_result import build_ejs_result
 from .ejs_text import is_ezhs_legacy_change_question, is_ezhs_satisfaction_question
 from .decorators import allow_yandex_metrika_frames
 from .reminders import sync_survey_reminder_for_completed_session
+from .pdf_reports import (
+    build_parent_pdf_context,
+    build_specialist_pdf_context,
+    pdf_filename,
+    pdf_http_response,
+    render_pdf,
+)
 
 
 SURVEY_LABELS: dict[str, str] = {
@@ -952,6 +959,32 @@ def survey_result(request, slug: str, session_id: int):
 
 
 @allow_yandex_metrika_frames
+def survey_result_pdf(request, slug: str, session_id: int):
+    """Parent/guest PDF report — same access rules as survey_result."""
+    if _is_specialist(request.user):
+        return redirect("specialist_dashboard")
+    session = get_object_or_404(
+        SurveySession.objects.select_related("survey_type", "child_profile", "child", "user"),
+        pk=session_id,
+        survey_type__slug=slug,
+    )
+    if request.user.is_authenticated and not _is_specialist(request.user):
+        owner_ok = False
+        if session.user_id and session.user_id == request.user.id:
+            owner_ok = True
+        if session.child_profile_id and session.child_profile and session.child_profile.parent_id == request.user.id:
+            owner_ok = True
+        if not owner_ok:
+            return HttpResponseForbidden("Доступ запрещён.")
+    if session.completed_at is None:
+        return HttpResponseForbidden("Опрос ещё не завершён.")
+    context = build_parent_pdf_context(session, slug)
+    pdf_bytes = render_pdf("reports/parent_report_pdf.html", context)
+    filename = pdf_filename("parent_result", slug, session.completed_at)
+    return pdf_http_response(pdf_bytes, filename)
+
+
+@allow_yandex_metrika_frames
 def guest_specialist_submit(request, slug: str, session_id: int):
     """
     Guest-only: форма анкеты ребёнка + контакты, после успешной отправки
@@ -1211,4 +1244,27 @@ def specialist_case_detail(request, pk: int):
         "ezhs_result": ezhs_pack if session.survey_type.slug == "ezhs" else None,
     }
     return render(request, "specialist/case_detail.html", context)
+
+
+@login_required
+@user_passes_test(_specialist_required)
+def specialist_case_pdf(request, pk: int):
+    session = get_object_or_404(
+        SurveySession.objects.select_related("child_profile", "child", "user", "survey_type").prefetch_related(
+            Prefetch(
+                "answers",
+                queryset=Answer.objects.select_related(
+                    "question", "selected_option", "selected_scale_option"
+                ).order_by("question__order"),
+            ),
+            "notes",
+        ),
+        pk=pk,
+        consent_to_send=True,
+    )
+    context = build_specialist_pdf_context(session)
+    pdf_bytes = render_pdf("reports/specialist_report_pdf.html", context)
+    when = session.completed_at or session.started_at
+    filename = pdf_filename("specialist_report", session.survey_type.slug, when)
+    return pdf_http_response(pdf_bytes, filename)
 

@@ -3,3 +3,5 @@ dj-database-url>=2.3,<3
 psycopg[binary]>=3.2,<4
 gunicorn>=23,<24
 whitenoise>=6.8,<7
+reportlab>=4.2,<5
+xhtml2pdf>=0.2.16,<0.3

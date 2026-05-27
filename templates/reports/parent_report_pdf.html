@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>{{ report_title }}</title>
+  <style>
+    @page { size: A4; margin: 1.5cm; }
+    @font-face {
+      font-family: {{ pdf_font_family }};
+      src: url("{{ pdf_font_file }}");
+    }
+    html, body, h1, h2, h3, p, li, td, th, div, span, strong, em {
+      font-family: {{ pdf_font_family }};
+    }
+    body {
+      font-size: 11pt;
+      color: #1e293b;
+      line-height: 1.45;
+    }
+    h1 { font-size: 18pt; margin: 0 0 8px; }
+    h2 { font-size: 12pt; margin: 18px 0 8px; color: #334155; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; }
+    .muted { color: #64748b; font-size: 10pt; }
+    table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; }
+    th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: #f1f5f9; font-weight: bold; }
+    .info-grid td:first-child { width: 38%; color: #475569; }
+    .box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px 12px; margin: 8px 0; }
+    ul { margin: 6px 0; padding-left: 18px; }
+    .footer { margin-top: 24px; font-size: 9pt; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 8px; }
+  </style>
+</head>
+<body>
+  <p class="muted">{{ system_name }}</p>
+  <h1>{{ report_title }}</h1>
+  <p class="muted">Дата формирования отчёта: {{ report_generated_at }}</p>
+
+  <h2>Ребёнок</h2>
+  <table class="info-grid">
+    <tr><td>Имя</td><td>{{ child.name }}</td></tr>
+    <tr><td>Возраст</td><td>{% if child.age_display != "—" %}{{ child.age_display }} мес.{% else %}—{% endif %}</td></tr>
+    <tr><td>Дата рождения</td><td>{{ child.birth_date_display }}</td></tr>
+    <tr><td>Пол</td><td>{{ child.gender }}</td></tr>
+  </table>
+
+  <h2>Опрос</h2>
+  <table class="info-grid">
+    <tr><td>Тип опроса</td><td>{{ survey_type_name }}</td></tr>
+    <tr><td>Дата завершения</td><td>{{ survey_completed_at }}</td></tr>
+  </table>
+
+  <h2>Результат</h2>
+  <div class="box">
+    <p><strong>Общий результат:</strong> {{ overall_result }}</p>
+    {% if development_result %}
+      <p><strong>Итоговое заключение:</strong> {{ final_conclusion_text|default:session.result_text }}</p>
+      {% if show_risk_recommendation %}
+        <p><strong>Рекомендация:</strong> Рекомендуется обратиться к специалисту для дальнейшей диагностики.</p>
+      {% endif %}
+    {% elif survey_slug == "m-chat" %}
+      <p><strong>Общий балл:</strong> {{ session.total_score|default:"—" }}</p>
+      <p><strong>Уровень риска:</strong> {{ mchat_risk_level_text }}</p>
+      <p><strong>Количество риск-ответов:</strong> {{ mchat_failed_questions }}</p>
+    {% elif survey_slug == "ezhs" %}
+      <p><strong>Рекомендация:</strong> {{ ezhs_final_recommendation|default:overall_result }}</p>
+    {% endif %}
+  </div>
+
+  {% if survey_slug == "m-chat" and mchat_failed_answers %}
+  <h2>M-CHAT: риск-ответы</h2>
+  <ul>
+    {% for item in mchat_failed_answers %}
+    <li>
+      Вопрос {{ item.order }}{% if item.is_critical %} (критический){% endif %}: {{ item.text }}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if development_result and result_rows %}
+  <h2>Области развития</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Область</th>
+        <th>Балл ребёнка</th>
+        <th>Норма (порог)</th>
+        <th>Статус</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in result_rows %}
+      <tr>
+        <td>{{ row.label }}</td>
+        <td>{{ row.score }}</td>
+        <td>{{ row.normal_display }}</td>
+        <td>{{ row.status|default:"—" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if survey_slug == "m-chat" %}
+  <h2>Краткая рекомендация</h2>
+  <div class="box">
+    <p>{{ session.result_text|default:"Опрос завершён." }}</p>
+  </div>
+  {% endif %}
+
+  {% if survey_slug == "ezhs" and ezhs_routines %}
+  <h2>Повседневные ситуации (рутины)</h2>
+  {% for routine in ezhs_routines %}
+    {% if not routine.is_empty %}
+    <p><strong>{{ routine.name }}</strong></p>
+    <table class="info-grid">
+      <tr><td>Удовлетворённость</td><td>{% if routine.satisfaction_score is not None %}{{ routine.satisfaction_score }} из 5{% else %}не указано{% endif %}</td></tr>
+      <tr><td>Обсуждение со специалистом</td><td>{% if routine.parent_wants_discussion is True %}хочу обсудить{% elif routine.parent_wants_discussion is False %}не нужно{% else %}не выбрано{% endif %}</td></tr>
+    </table>
+    {% if routine.questions %}
+    <table>
+      <thead>
+        <tr><th>Вопрос / ответ</th><th>Возраст навыка</th></tr>
+      </thead>
+      <tbody>
+        {% for q in routine.questions %}
+        <tr>
+          <td>{{ q.text }}<br><em>{{ q.answer_text }}</em></td>
+          <td>{{ q.age_label }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    {% endif %}
+  {% endfor %}
+  {% endif %}
+
+  {% if parent_explanation_block %}
+  <h2>{{ parent_explanation_block.title }}</h2>
+  <div class="box">
+    <p>{{ parent_explanation_block.intro }}</p>
+    <p>{{ parent_explanation_block.areas_title }}</p>
+    <ul>
+      {% for area in parent_explanation_block.areas %}
+      <li>{{ area }}</li>
+      {% endfor %}
+    </ul>
+    {% for paragraph in parent_explanation_block.paragraphs %}
+    <p>{{ paragraph }}</p>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if latest_specialist_note %}
+  <h2>Комментарий специалиста</h2>
+  <div class="box">
+    {% if latest_specialist_note.comment %}
+    <p><strong>Комментарий:</strong> {{ latest_specialist_note.comment }}</p>
+    {% endif %}
+    {% if latest_specialist_note.recommendation %}
+    <p><strong>Рекомендации:</strong> {{ latest_specialist_note.recommendation }}</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <p class="footer">Отчёт сформирован автоматически информационной системой.</p>
+</body>
+</html>

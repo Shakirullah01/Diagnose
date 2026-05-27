@@ -21,7 +21,12 @@
           {% endif %}
         </div>
       </div>
-      <a href="{% url 'specialist_dashboard' %}" class="btn btn-outline-secondary rounded-4">Назад к списку</a>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'specialist_case_pdf' session.id %}" class="btn btn-primary rounded-4">
+          Скачать полный PDF-отчёт
+        </a>
+        <a href="{% url 'specialist_dashboard' %}" class="btn btn-outline-secondary rounded-4">Назад к списку</a>
+      </div>
     </div>
 
     <div class="accordion mb-4" id="caseAccordion">

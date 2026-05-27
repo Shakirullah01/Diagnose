@@ -8,13 +8,21 @@
       <div class="col-12 col-xl-10">
         <div class="card rounded-4 border-0 shadow-sm mb-4">
           <div class="card-body p-4 p-lg-5">
-            <h1 class="h3 fw-semibold mb-4">
-              {% if survey_slug == "m-chat" %}
-                Результаты скрининга M-CHAT
-              {% else %}
-                Результаты развития ребенка
-              {% endif %}
-            </h1>
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start gap-2 mb-4">
+              <h1 class="h3 fw-semibold mb-0">
+                {% if survey_slug == "m-chat" %}
+                  Результаты скрининга M-CHAT
+                {% else %}
+                  Результаты развития ребенка
+                {% endif %}
+              </h1>
+              <a
+                href="{% url 'survey_result_pdf' survey_slug session.id %}"
+                class="btn btn-outline-primary rounded-4 flex-shrink-0"
+              >
+                Скачать результаты PDF
+              </a>
+            </div>
 
             <h2 class="h6 text-uppercase text-muted mb-3">Сводка</h2>
             <div class="row g-3 mb-4">
