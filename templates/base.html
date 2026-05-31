@@ -36,7 +36,7 @@
     </script>
     <!-- /Yandex.Metrika counter -->
   </head>
-  <body class="bg-soft body-font">
+  <body class="bg-soft body-font d-flex flex-column min-vh-100">
 <noscript>
   <div>
     <img src="https://mc.yandex.ru/watch/108705828" style="position:absolute; left:-9999px;" alt="" />
@@ -106,7 +106,7 @@
       </div>
     </nav>
 
-    <main class="py-4">
+    <main class="py-4 flex-grow-1">
       <div class="container">
         {% if messages %}
           {% for message in messages %}
@@ -120,12 +120,9 @@
     </main>
 
     <footer class="border-top bg-white">
-      <div class="container py-4 d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-2">
+      <div class="container py-4 text-center">
         <div class="text-muted small">
           © {% now "Y" %} Система ранней диагностики развития детей
-        </div>
-        <div class="text-muted small">
-          Интерфейс разработан так, чтобы родителям было удобно с телефона.
         </div>
       </div>
     </footer>
