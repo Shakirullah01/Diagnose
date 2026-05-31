@@ -4,12 +4,21 @@ from django.utils import timezone
 
 
 class Child(models.Model):
-    parent = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="children")
-    first_name = models.CharField(max_length=80)
-    last_name = models.CharField(max_length=80, blank=True)
-    date_of_birth = models.DateField(null=True, blank=True)
+    parent = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="children",
+        verbose_name="Родитель",
+    )
+    first_name = models.CharField(max_length=80, verbose_name="Имя")
+    last_name = models.CharField(max_length=80, blank=True, verbose_name="Фамилия")
+    date_of_birth = models.DateField(null=True, blank=True, verbose_name="Дата рождения")
     age_months = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Возраст (в месяцах)")
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
+
+    class Meta:
+        verbose_name = "Ребёнок"
+        verbose_name_plural = "Дети"
 
     def __str__(self) -> str:
         full = f"{self.first_name} {self.last_name}".strip()
@@ -20,7 +29,10 @@ class ChildProfile(models.Model):
     """Анкета ребёнка — заполняется один раз, используется для всех опросов."""
 
     parent = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="child_profiles"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="child_profiles",
+        verbose_name="Родитель",
     )
     child_name = models.CharField(max_length=120, verbose_name="Имя ребёнка")
     birth_date = models.DateField(verbose_name="Дата рождения")
@@ -143,8 +155,8 @@ class ChildProfile(models.Model):
         null=True, blank=True, choices=EDUCATION_CHOICES, verbose_name="Образование ухаживающего"
     )
 
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
 
     class Meta:
         ordering = ["-created_at"]

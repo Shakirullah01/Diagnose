@@ -3,6 +3,10 @@ from django.urls import include, path
 
 from surveys.views import home
 
+admin.site.site_header = "Администрирование системы диагностики"
+admin.site.site_title = "Панель управления"
+admin.site.index_title = "Панель управления системой"
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", home, name="home"),

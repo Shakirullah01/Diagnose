@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import csv
 import math
 from datetime import date, datetime
+from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -16,13 +18,14 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from xhtml2pdf import pisa
 
-from surveys.age_utils import format_ezhs_skill_age_label, gender_for_display
+from surveys.age_utils import format_age_months, format_ezhs_skill_age_label, gender_for_display
 from surveys.ejs_result import build_ejs_result
 from surveys.mchat_scoring import CRITICAL_QUESTION_NUMBERS, RISK_TEXTS, infer_answer_from_score
 from surveys.models import Answer, SurveySession
 from surveys.result_display import build_development_result_context
 
 SYSTEM_NAME = "Система ранней диагностики развития детей"
+FULL_REPORT_TITLE = "Полный отчёт по результатам опроса"
 
 SURVEY_LABELS: dict[str, str] = {
     "kdi": "КИД",
@@ -38,6 +41,15 @@ SLUG_PDF_NAMES: dict[str, str] = {
     "ezhs": "ejs",
 }
 
+KID_CATEGORY_LABELS_PDF: dict[str, str] = {
+    "F": "Сводный показатель",
+    "COG": "Когнитивное развитие",
+    "MOT": "Двигательное развитие",
+    "LAN": "Развитие речи",
+    "SEL": "Самообслуживание",
+    "SOC": "Социальное взаимодействие",
+}
+
 RCDI_CATEGORY_LABELS_PDF: dict[str, str] = {
     "SO": "Социальная сфера",
     "SE": "Самообслуживание",
@@ -51,6 +63,7 @@ FONT_PATH = Path(settings.BASE_DIR) / "assets" / "fonts" / "DejaVuSans.ttf"
 FONT_DIR = FONT_PATH.parent
 PDF_FONT_FAMILY = "DejaVuSans"
 FONT_FILE_NAME = "DejaVuSans.ttf"
+FULL_REPORT_TEMPLATE = "reports/full_report_pdf.html"
 _PISA_FONT_PATCHED = False
 
 
@@ -95,6 +108,62 @@ def _pdf_font_context() -> dict[str, str]:
         "pdf_font_family": PDF_FONT_FAMILY,
         "pdf_font_file": FONT_FILE_NAME,
     }
+
+
+@lru_cache(maxsize=1)
+def _ejs_routine_full_names() -> tuple[str, ...]:
+    path = Path(settings.BASE_DIR) / "data" / "system" / "ejs_questions.csv"
+    names: set[str] = set()
+    if not path.exists():
+        return tuple()
+    with path.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            topic = (row.get("topic") or "").strip()
+            if topic:
+                names.add(topic)
+    return tuple(sorted(names, key=len, reverse=True))
+
+
+def pdf_category_label(slug: str, code: str | None) -> str:
+    """Map internal category code to Russian PDF label; fallback to original code."""
+    if not code:
+        return "—"
+    key = str(code).strip().upper()
+    if slug == "kdi":
+        return KID_CATEGORY_LABELS_PDF.get(key, str(code).strip())
+    if slug == "rcdi":
+        return RCDI_CATEGORY_LABELS_PDF.get(key, str(code).strip())
+    return str(code).strip()
+
+
+def pdf_ejs_routine_display(name: str | None) -> str:
+    """Resolve truncated or partial EJS routine names to full Russian titles."""
+    raw = (name or "").strip()
+    if not raw:
+        return "—"
+    full_names = _ejs_routine_full_names()
+    if raw in full_names:
+        return raw
+    upper = raw.upper()
+    prefix_matches = [full for full in full_names if full.upper().startswith(upper)]
+    if len(prefix_matches) == 1:
+        return prefix_matches[0]
+    if len(prefix_matches) > 1:
+        best = max(prefix_matches, key=len)
+        if best.upper().startswith(upper):
+            return best
+    return raw
+
+
+def _pdf_category_column(slug: str, raw_category: str | None) -> str:
+    category = (raw_category or "").strip()
+    if not category:
+        return "—"
+    if slug == "ezhs":
+        return pdf_ejs_routine_display(category)
+    if slug in ("kdi", "rcdi"):
+        return pdf_category_label(slug, category)
+    return category
 
 
 def _floor_months(value: Any) -> str:
@@ -144,7 +213,7 @@ def _child_summary(session: SurveySession) -> dict[str, Any]:
             "birth_date": cp.birth_date,
             "birth_date_display": _format_date(cp.birth_date),
             "age_months": age,
-            "age_display": _floor_months(age),
+            "age_display": format_age_months(age),
             "gender": cp.gender or "—",
         }
     if session.guest_child_profile_data:
@@ -154,7 +223,7 @@ def _child_summary(session: SurveySession) -> dict[str, Any]:
             "birth_date": session.guest_birth_date,
             "birth_date_display": _format_date(session.guest_birth_date),
             "age_months": session.child_age_months,
-            "age_display": _floor_months(session.child_age_months),
+            "age_display": format_age_months(session.child_age_months),
             "gender": gender_for_display(session.guest_gender or data.get("gender")),
         }
     if session.child_id and session.child:
@@ -164,7 +233,7 @@ def _child_summary(session: SurveySession) -> dict[str, Any]:
             "birth_date": ch.date_of_birth,
             "birth_date_display": _format_date(ch.date_of_birth),
             "age_months": session.child_age_months or ch.age_months,
-            "age_display": _floor_months(session.child_age_months or ch.age_months),
+            "age_display": format_age_months(session.child_age_months or ch.age_months),
             "gender": "—",
         }
     return {
@@ -172,7 +241,7 @@ def _child_summary(session: SurveySession) -> dict[str, Any]:
         "birth_date": None,
         "birth_date_display": "—",
         "age_months": session.child_age_months,
-        "age_display": _floor_months(session.child_age_months),
+        "age_display": format_age_months(session.child_age_months),
         "gender": "—",
     }
 
@@ -210,41 +279,82 @@ def _answer_text(session: SurveySession, ans: Answer) -> str:
     return "не выбран"
 
 
+def _yes_no_display(value: bool) -> str:
+    return "Да" if value else "Нет"
+
+
 def _build_mchat_context(session: SurveySession) -> dict[str, Any]:
-    failed_answers = []
-    for ans in session.answers.select_related("question").order_by("question__order"):
-        if int(ans.score or 0) == 1:
-            order = ans.question.order
-            failed_answers.append(
-                {
-                    "order": order,
-                    "text": ans.question.text,
-                    "is_critical": bool(order in CRITICAL_QUESTION_NUMBERS) if order is not None else False,
-                }
-            )
+    all_answers: list[dict[str, Any]] = []
+    critical_answers: list[dict[str, Any]] = []
+    risk_answers: list[dict[str, Any]] = []
+    failed_answers: list[dict[str, Any]] = []
+
+    for ans in session.answers.select_related("question", "selected_option").order_by("question__order"):
+        order = ans.question.order
+        if order is None:
+            continue
+        answer_yes_no = infer_answer_from_score(order, ans.score)
+        answer_text = "Да" if answer_yes_no == "yes" else "Нет"
+        is_critical = order in CRITICAL_QUESTION_NUMBERS
+        is_risky = int(ans.score or 0) == 1
+        row = {
+            "order": order,
+            "text": ans.question.text,
+            "answer_text": answer_text,
+            "is_critical": is_critical,
+            "is_critical_display": _yes_no_display(is_critical),
+            "is_risky": is_risky,
+            "is_risky_display": _yes_no_display(is_risky),
+        }
+        all_answers.append(row)
+        if is_critical:
+            critical_answers.append(row)
+        if is_risky:
+            risk_answers.append(row)
+            failed_answers.append(row)
+
     return {
+        "mchat_all_answers": all_answers,
+        "mchat_critical_answers": critical_answers,
+        "mchat_risk_answers": risk_answers,
+        "mchat_failed_answers": failed_answers,
         "mchat_failed_questions": int(session.total_score or 0),
         "mchat_risk_level_text": RISK_TEXTS.get(session.risk_level or "", "—"),
-        "mchat_failed_answers": failed_answers,
     }
 
 
 def _apply_pdf_category_labels(slug: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """
-    PDF-only label normalization.
-    - KID already uses full labels in constants.
-    - RCDI constants are short; PDF should use full names.
-    """
-    if slug != "rcdi":
+    if slug not in ("kdi", "rcdi"):
         return rows
     updated: list[dict[str, Any]] = []
     for row in rows:
         code = row.get("code")
-        if code in RCDI_CATEGORY_LABELS_PDF:
-            updated.append({**row, "label": RCDI_CATEGORY_LABELS_PDF[code]})
-        else:
-            updated.append(row)
+        label = pdf_category_label(slug, code) if code else row.get("label")
+        updated.append({**row, "label": label})
     return updated
+
+
+def _enrich_ezhs_pack_for_pdf(ezhs_pack: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not ezhs_pack:
+        return ezhs_pack
+    pack = dict(ezhs_pack)
+    routines = []
+    for routine in pack.get("routines", []):
+        routine_copy = dict(routine)
+        routine_copy["name"] = pdf_ejs_routine_display(routine.get("name"))
+        routines.append(routine_copy)
+    pack["routines"] = routines
+
+    key_signals = dict(pack.get("key_signals") or {})
+    for signal_key in ("low_satisfaction_routines", "parent_requests_discussion"):
+        values = key_signals.get(signal_key)
+        if isinstance(values, list):
+            key_signals[signal_key] = [pdf_ejs_routine_display(name) for name in values]
+    pack["key_signals"] = key_signals
+
+    if isinstance(pack.get("problematic_routines"), list):
+        pack["problematic_routines"] = [pdf_ejs_routine_display(name) for name in pack["problematic_routines"]]
+    return pack
 
 
 def _build_ezhs_context(session: SurveySession, routine_counts: dict | None = None) -> dict[str, Any]:
@@ -262,6 +372,7 @@ def _build_ezhs_context(session: SurveySession, routine_counts: dict | None = No
         routine_question_counts=routine_counts,
         parent_discussion_requests=stored_disc,
     )
+    ezhs_pack = _enrich_ezhs_pack_for_pdf(ezhs_pack) or {}
     return {
         "ezhs_result": ezhs_pack,
         "ezhs_routines": ezhs_pack.get("routines", []),
@@ -269,41 +380,35 @@ def _build_ezhs_context(session: SurveySession, routine_counts: dict | None = No
     }
 
 
-def build_parent_pdf_context(session: SurveySession, slug: str) -> dict[str, Any]:
-    child = _child_summary(session)
-    latest_note = session.notes.order_by("-created_at").first() if hasattr(session, "notes") else None
-    context: dict[str, Any] = {
-        "system_name": SYSTEM_NAME,
-        "report_title": "Отчёт о результатах опроса",
-        "report_generated_at": _format_datetime(timezone.now()),
-        "survey_slug": slug,
-        "survey_title": SURVEY_LABELS.get(slug, slug.upper()),
-        "survey_type_name": session.survey_type.name,
-        "session": session,
-        "child": child,
-        "survey_completed_at": _format_datetime(session.completed_at),
-        "overall_result": session.result_text or "—",
-        "latest_specialist_note": latest_note,
-    }
-    context.update(_pdf_font_context())
-    context.update(build_development_result_context(session, slug))
-    if context.get("development_result") and isinstance(context.get("result_rows"), list):
-        context["result_rows"] = _apply_pdf_category_labels(slug, context["result_rows"])
-    if slug == "ezhs":
-        context.update(_build_ezhs_context(session))
-    if slug == "m-chat":
-        context.update(_build_mchat_context(session))
-    return context
+def _build_detail_rows(session: SurveySession, slug: str) -> list[dict[str, Any]]:
+    if slug not in ("kdi", "rcdi"):
+        return []
+    pack = build_development_result_context(session, slug)
+    detail_rows: list[dict[str, Any]] = []
+    for row in pack.get("result_rows", []):
+        code = row.get("code")
+        detail_rows.append(
+            {
+                "code": code,
+                "label": pdf_category_label(slug, code) if code else row.get("label", "—"),
+                "score": row["score"],
+                "normal": row.get("normal_display", "—"),
+                "warning": row.get("warning_display", "—"),
+                "status": row.get("status", ""),
+            }
+        )
+    return detail_rows
 
 
-def build_specialist_pdf_context(session: SurveySession) -> dict[str, Any]:
-    slug = session.survey_type.slug
-    child = _child_summary(session)
-    contact = _parent_contact_summary(session)
-
-    detail_rows = []
-    answer_table_rows = []
-    answers = list(session.answers.all())
+def _build_answer_table_rows(session: SurveySession, slug: str) -> list[dict[str, Any]]:
+    answer_table_rows: list[dict[str, Any]] = []
+    answers = list(
+        session.answers.select_related(
+            "question",
+            "selected_option",
+            "selected_scale_option",
+        ).order_by("question__order")
+    )
     questions_ordered = [a.question for a in answers]
 
     for idx, ans in enumerate(answers):
@@ -317,41 +422,29 @@ def build_specialist_pdf_context(session: SurveySession) -> dict[str, Any]:
                 getattr(q, "age_max_months", None),
                 next_min,
             )
-        answer_table_rows.append(
-            {
-                "number": q.order,
-                "text": q.text,
-                "answer_text": _answer_text(session, ans),
-                "category": (q.category or "").strip() or "—",
-                "age_label": age_label or "—",
-            }
-        )
+        row: dict[str, Any] = {
+            "number": q.order,
+            "text": q.text,
+            "answer_text": _answer_text(session, ans),
+            "category": _pdf_category_column(slug, q.category),
+            "age_label": age_label or "—",
+        }
+        if slug == "m-chat" and q.order is not None:
+            row["is_critical_display"] = _yes_no_display(q.order in CRITICAL_QUESTION_NUMBERS)
+            row["is_risky_display"] = _yes_no_display(int(ans.score or 0) == 1)
+        answer_table_rows.append(row)
+    return answer_table_rows
 
-    if slug in ("kdi", "rcdi"):
-        pack = build_development_result_context(session, slug)
-        for row in pack.get("result_rows", []):
-            detail_rows.append(
-                {
-                    "code": row.get("code"),
-                    "label": row["label"],
-                    "score": row["score"],
-                    "normal": row.get("normal_display", "—"),
-                    "warning": row.get("warning_display", "—"),
-                    "status": row.get("status", ""),
-                }
-            )
-        if slug == "rcdi":
-            for r in detail_rows:
-                code = r.get("code")
-                if code in RCDI_CATEGORY_LABELS_PDF:
-                    r["label"] = RCDI_CATEGORY_LABELS_PDF[code]
 
-    ezhs_pack = None
-    if slug == "ezhs":
-        ezhs_ctx = _build_ezhs_context(session)
-        ezhs_pack = ezhs_ctx.get("ezhs_result")
+def build_full_pdf_context(session: SurveySession, slug: str | None = None) -> dict[str, Any]:
+    """Shared full PDF context for parent and specialist downloads."""
+    slug = slug or session.survey_type.slug
+    child = _child_summary(session)
+    contact = _parent_contact_summary(session)
+    detail_rows = _build_detail_rows(session, slug)
+    answer_table_rows = _build_answer_table_rows(session, slug)
 
-    child_profile_fields: list[dict[str, str]] = []
+    child_profile_fields: list[tuple[str, str]] = []
     if session.child_profile_id and session.child_profile:
         cp = session.child_profile
         child_profile_fields = [
@@ -394,7 +487,7 @@ def build_specialist_pdf_context(session: SurveySession) -> dict[str, Any]:
 
     context: dict[str, Any] = {
         "system_name": SYSTEM_NAME,
-        "report_title": "Полный отчёт по кейсу",
+        "report_title": FULL_REPORT_TITLE,
         "report_generated_at": _format_datetime(timezone.now()),
         "session": session,
         "survey_slug": slug,
@@ -407,17 +500,27 @@ def build_specialist_pdf_context(session: SurveySession) -> dict[str, Any]:
         "family_fields": family_fields,
         "survey_completed_at": _format_datetime(session.completed_at),
         "detail_rows": detail_rows,
-        "mchat_failed_answers": _build_mchat_context(session).get("mchat_failed_answers", []) if slug == "m-chat" else [],
         "answer_table_rows": answer_table_rows,
-        "ezhs_result": ezhs_pack,
         "notes": notes,
         "is_guest": session.user_id is None,
     }
     context.update(_pdf_font_context())
     context.update(build_development_result_context(session, slug))
+    if context.get("development_result") and isinstance(context.get("result_rows"), list):
+        context["result_rows"] = _apply_pdf_category_labels(slug, context["result_rows"])
+    if slug == "ezhs":
+        context.update(_build_ezhs_context(session))
     if slug == "m-chat":
         context.update(_build_mchat_context(session))
     return context
+
+
+def build_parent_pdf_context(session: SurveySession, slug: str) -> dict[str, Any]:
+    return build_full_pdf_context(session, slug)
+
+
+def build_specialist_pdf_context(session: SurveySession) -> dict[str, Any]:
+    return build_full_pdf_context(session)
 
 
 def render_pdf(template_name: str, context: dict[str, Any]) -> bytes:

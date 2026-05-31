@@ -38,7 +38,7 @@
   <table class="info-grid">
     <tr><td>Имя</td><td>{{ child.name }}</td></tr>
     <tr><td>Дата рождения</td><td>{{ child.birth_date_display }}</td></tr>
-    <tr><td>Возраст</td><td>{% if child.age_display != "—" %}{{ child.age_display }} мес.{% else %}—{% endif %}</td></tr>
+    <tr><td>Возраст</td><td>{{ child.age_display|default:"—" }}</td></tr>
     <tr><td>Пол</td><td>{{ child.gender }}</td></tr>
   </table>
   {% if child_profile_fields %}

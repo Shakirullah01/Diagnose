@@ -26,9 +26,9 @@ INSTALLED_APPS = [
     "whitenoise.runserver_nostatic",
     "django.contrib.staticfiles",
     # local apps
-    "accounts",
-    "surveys",
-    "children",
+    "accounts.apps.AccountsConfig",
+    "surveys.apps.SurveysConfig",
+    "children.apps.ChildrenConfig",
 ]
 
 MIDDLEWARE = [
@@ -58,6 +58,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "config.context_processors.feedback_form",
             ],
         },
     },
@@ -105,6 +106,12 @@ DATE_INPUT_FORMATS = [
     "%d.%m.%y",
     "%Y-%m-%d",
 ]
+
+# Google Form for parent/guest feedback (change URL here to update all feedback links).
+FEEDBACK_FORM_URL = os.getenv(
+    "FEEDBACK_FORM_URL",
+    "https://docs.google.com/forms/d/e/1FAIpQLSfuPAMFqXghrjKEZfVeyunNi3zO4rCJQA_N2D1ZRM5MnGUoYQ/viewform?usp=publish-editor",
+)
 
 # Temporary switch for Yandex Metrica iframe-based testing.
 # True: do not add frame-ancestors CSP on exempt public pages.

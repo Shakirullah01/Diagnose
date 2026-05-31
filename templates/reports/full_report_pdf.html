@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>{{ report_title }}</title>
+  <style>
+    @page { size: A4; margin: 1.2cm; }
+    @font-face {
+      font-family: {{ pdf_font_family }};
+      src: url("{{ pdf_font_file }}");
+    }
+    html, body, h1, h2, h3, p, li, td, th, div, span, strong, em {
+      font-family: {{ pdf_font_family }};
+    }
+    body {
+      font-size: 10pt;
+      color: #0f172a;
+      line-height: 1.45;
+    }
+    h1 { font-size: 16pt; margin: 0 0 4px; }
+    h2 { font-size: 11pt; margin: 14px 0 6px; color: #334155; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; }
+    .muted { color: #64748b; font-size: 9pt; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; table-layout: auto; }
+    th, td {
+      border: 1px solid #94a3b8;
+      padding: 5px 7px;
+      text-align: left;
+      vertical-align: top;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      white-space: normal;
+    }
+    th { background: #f1f5f9; font-weight: bold; }
+    .info-grid td:first-child { width: 32%; color: #475569; }
+    .col-num { width: 4%; }
+    .col-category { width: 18%; min-width: 90px; }
+    .col-question { width: auto; }
+    .col-answer { width: 14%; }
+    .col-flag { width: 10%; }
+    .box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 10px; margin: 6px 0; }
+    .page-break { page-break-before: always; }
+    .footer { margin-top: 18px; font-size: 9pt; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 6px; }
+    .routine-title { font-weight: bold; margin: 8px 0 4px; word-wrap: break-word; white-space: normal; }
+  </style>
+</head>
+<body>
+  <p class="muted">{{ system_name }}</p>
+  <h1>{{ report_title }}</h1>
+  <p class="muted">Дата формирования: {{ report_generated_at }}</p>
+
+  <h2>Информация о ребёнке</h2>
+  <table class="info-grid">
+    <tr><td>Имя</td><td>{{ child.name }}</td></tr>
+    <tr><td>Дата рождения</td><td>{{ child.birth_date_display }}</td></tr>
+    <tr><td>Возраст</td><td>{{ child.age_display|default:"—" }}</td></tr>
+    <tr><td>Пол</td><td>{{ child.gender }}</td></tr>
+  </table>
+  {% if child_profile_fields %}
+  <table class="info-grid">
+    {% for label, value in child_profile_fields %}
+    <tr><td>{{ label }}</td><td>{{ value }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  <h2>Родитель / контакты</h2>
+  <table class="info-grid">
+    <tr><td>Email</td><td>{{ contact.email }}</td></tr>
+    <tr><td>Телефон</td><td>{{ contact.phone }}</td></tr>
+    <tr><td>Адрес</td><td>{{ contact.address }}</td></tr>
+    <tr><td>Кто заполнял</td><td>{{ contact.filled_by }}</td></tr>
+    {% if is_guest %}
+    <tr><td>Max</td><td>{{ contact.max|default:"—" }}</td></tr>
+    <tr><td>VK</td><td>{{ contact.vk|default:"—" }}</td></tr>
+    {% endif %}
+  </table>
+  {% if family_fields %}
+  <table class="info-grid">
+    {% for label, value in family_fields %}
+    <tr><td>{{ label }}</td><td>{{ value }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  {% if guest_contact_fields %}
+  <h2>Контакты гостя (все поля)</h2>
+  <table class="info-grid">
+    {% for label, value in guest_contact_fields %}
+    <tr><td>{{ label }}</td><td>{{ value }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  <h2>Опрос</h2>
+  <table class="info-grid">
+    <tr><td>Тип</td><td>{{ survey_type_name }} ({{ survey_title }})</td></tr>
+    <tr><td>Дата завершения</td><td>{{ survey_completed_at }}</td></tr>
+    <tr><td>ID сессии</td><td>{{ session.id }}</td></tr>
+    <tr><td>Гостевой кейс</td><td>{% if is_guest %}Да{% else %}Нет{% endif %}</td></tr>
+  </table>
+
+  <h2>Результаты</h2>
+  <div class="box">
+    <p><strong>Итоговый балл:</strong> {{ session.total_score|default:"—" }}</p>
+    <p><strong>Заключение:</strong> {{ session.result_text|default:"—" }}</p>
+    {% if survey_slug == "m-chat" %}
+    <p><strong>Уровень риска:</strong> {{ mchat_risk_level_text|default:"—" }}</p>
+    <p><strong>Количество риск-ответов:</strong> {{ mchat_failed_questions|default:"—" }}</p>
+    {% endif %}
+    {% if development_result %}
+    <p><strong>Итоговое заключение (категории):</strong> {{ final_conclusion_text|default:session.result_text }}</p>
+    {% endif %}
+    {% if survey_slug == "ezhs" %}
+    <p><strong>Рекомендация:</strong> {{ ezhs_final_recommendation|default:session.result_text|default:"—" }}</p>
+    {% endif %}
+  </div>
+
+  {% if detail_rows %}
+  <h2>Области развития</h2>
+  <table>
+    <thead>
+      <tr>
+        <th class="col-category">Категория</th>
+        <th>Балл</th>
+        <th>Норма</th>
+        <th>Порог внимания</th>
+        <th>Статус</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in detail_rows %}
+      <tr>
+        <td>{{ row.label }}</td>
+        <td>{{ row.score }}</td>
+        <td>{{ row.normal }}</td>
+        <td>{{ row.warning }}</td>
+        <td>{{ row.status }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if survey_slug == "m-chat" and mchat_critical_answers %}
+  <h2>Критические вопросы</h2>
+  <table>
+    <thead>
+      <tr>
+        <th class="col-num">№</th>
+        <th class="col-question">Вопрос</th>
+        <th class="col-answer">Ответ родителя</th>
+        <th class="col-flag">Рисковый ответ</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in mchat_critical_answers %}
+      <tr>
+        <td>{{ item.order }}</td>
+        <td>{{ item.text }}</td>
+        <td>{{ item.answer_text }}</td>
+        <td>{{ item.is_risky_display }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if survey_slug == "m-chat" and mchat_risk_answers %}
+  <h2>Ответы, указывающие на риск</h2>
+  <table>
+    <thead>
+      <tr>
+        <th class="col-num">№</th>
+        <th class="col-question">Вопрос</th>
+        <th class="col-answer">Ответ родителя</th>
+        <th class="col-flag">Критический вопрос</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in mchat_risk_answers %}
+      <tr>
+        <td>{{ item.order }}</td>
+        <td>{{ item.text }}</td>
+        <td>{{ item.answer_text }}</td>
+        <td>{{ item.is_critical_display }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if survey_slug == "ezhs" and ezhs_result %}
+  <h2>ЕЖС: ключевые сигналы</h2>
+  <table class="info-grid">
+    <tr><td>Проблемные рутины</td><td>{{ ezhs_result.problematic_routines_count|default:0 }}</td></tr>
+    <tr><td>Низкая удовлетворённость</td><td>{% if ezhs_result.key_signals.low_satisfaction_routines %}{{ ezhs_result.key_signals.low_satisfaction_routines|join:", " }}{% else %}—{% endif %}</td></tr>
+    <tr><td>Запрос на обсуждение</td><td>{% if ezhs_result.key_signals.parent_requests_discussion %}{{ ezhs_result.key_signals.parent_requests_discussion|join:", " }}{% else %}—{% endif %}</td></tr>
+  </table>
+
+  <h2>ЕЖС: ответы по рутинам</h2>
+  {% for routine in ezhs_result.routines %}
+  <p class="routine-title">{{ routine.name }}{% if routine.status_text %} — {{ routine.status_text }}{% endif %}</p>
+  {% if not routine.is_empty %}
+  <table class="info-grid">
+    <tr><td>Удовлетворённость</td><td>{% if routine.satisfaction_score is not None %}{{ routine.satisfaction_score }}/5{% else %}—{% endif %}</td></tr>
+    <tr><td>Запрос обсудить</td><td>{% if routine.parent_wants_discussion is True %}Да{% elif routine.parent_wants_discussion is False %}Нет{% else %}—{% endif %}</td></tr>
+    <tr><td>Распределение</td><td>Часто {{ routine.counts.often }}, Редко {{ routine.counts.rare }}, Ещё не {{ routine.counts.not_yet }}, Уже не {{ routine.counts.not_anymore }}</td></tr>
+  </table>
+  {% if routine.questions %}
+  <table>
+    <thead>
+      <tr>
+        <th class="col-question">Вопрос</th>
+        <th>Возраст появления навыка</th>
+        <th class="col-answer">Ответ родителя</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for q in routine.questions %}
+      <tr>
+        <td>{{ q.text }}</td>
+        <td>{{ q.age_label }}</td>
+        <td>{{ q.answer_text }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% else %}
+  <p class="muted">{{ routine.empty_text }}</p>
+  {% endif %}
+  {% endfor %}
+  {% endif %}
+
+  <h2 class="page-break">Все ответы</h2>
+  <table>
+    <thead>
+      <tr>
+        <th class="col-num">№</th>
+        <th class="col-category">Категория / рутина</th>
+        <th class="col-question">Вопрос</th>
+        <th class="col-answer">Ответ родителя</th>
+        {% if survey_slug == "ezhs" %}<th>Возраст появления навыка</th>{% endif %}
+        {% if survey_slug == "m-chat" %}
+        <th class="col-flag">Критический вопрос</th>
+        <th class="col-flag">Рисковый ответ</th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in answer_table_rows %}
+      <tr>
+        <td>{{ row.number }}</td>
+        <td>{{ row.category }}</td>
+        <td>{{ row.text }}</td>
+        <td>{{ row.answer_text }}</td>
+        {% if survey_slug == "ezhs" %}<td>{{ row.age_label }}</td>{% endif %}
+        {% if survey_slug == "m-chat" %}
+        <td>{{ row.is_critical_display }}</td>
+        <td>{{ row.is_risky_display }}</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Комментарии специалиста</h2>
+  {% if notes %}
+    {% for note in notes %}
+    <div class="box">
+      <p class="muted">{{ note.created_at|date:"d.m.Y H:i" }}</p>
+      {% if note.comment %}<p><strong>Комментарий:</strong> {{ note.comment }}</p>{% endif %}
+      {% if note.recommendation %}<p><strong>Рекомендация:</strong> {{ note.recommendation }}</p>{% endif %}
+    </div>
+    {% endfor %}
+  {% else %}
+  <p class="muted">Комментарии отсутствуют.</p>
+  {% endif %}
+
+  <p class="footer">Отчёт сформирован автоматически информационной системой.</p>
+</body>
+</html>

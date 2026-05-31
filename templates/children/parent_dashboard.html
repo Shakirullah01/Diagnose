@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load survey_extras %}
 
 {% block title %}Мои дети{% endblock %}
 
@@ -66,7 +67,7 @@
                 <p class="text-muted small mb-3">
                   Дата рождения: {{ profile.birth_date|date:"d.m.Y" }}
                   {% if item.age_months is not None %}
-                    <span class="d-block">Возраст: {{ item.age_months }} мес.</span>
+                    <span class="d-block">Возраст: {{ item.age_months|format_months }}</span>
                   {% endif %}
                 </p>
                 <div class="d-flex flex-wrap gap-2 mb-3">
@@ -98,6 +99,8 @@
         </div>
       </div>
     {% endif %}
+
+    {% include "includes/feedback_block.html" with variant="dashboard" %}
 
     <div class="card rounded-4 border-0 shadow-sm mt-4">
       <div class="card-body">

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load survey_extras %}
 
 {% block title %}{{ survey_title }} — Инструкция{% endblock %}
 
@@ -74,7 +75,7 @@
                     placeholder="{{ ask_age.0 }}–{{ ask_age.1 }}"
                     required
                   >
-                  <div class="form-text">Укажите возраст от {{ ask_age.0 }} до {{ ask_age.1 }} месяцев.</div>
+                  <div class="form-text">Укажите возраст {{ ask_age|months_range_from_to }}.</div>
                   {% if age_error %}
                     <div class="text-danger small mt-1">{{ age_error }}</div>
                   {% endif %}

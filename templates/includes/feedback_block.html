@@ -1,0 +1,90 @@
+{% if feedback_form_url %}
+  {% if variant == "dashboard" %}
+  <div class="card rounded-4 border-0 shadow-sm feedback-block mt-4">
+    <div class="card-body p-4">
+      <div class="d-flex align-items-start gap-3">
+        <div class="feedback-block-icon rounded-4 flex-shrink-0" aria-hidden="true">
+          <i class="bi bi-chat-heart"></i>
+        </div>
+        <div class="flex-grow-1">
+          <h2 class="h6 fw-semibold mb-2">Поделитесь своим опытом</h2>
+          <p class="small text-muted mb-2">
+            Мы будем признательны за обратную связь о работе системы. Расскажите, что было удобно, что вызвало затруднения и что, по вашему мнению, можно улучшить.
+          </p>
+          <p class="small text-muted mb-3">
+            Ваше мнение помогает нам развивать сервис.
+          </p>
+          <a
+            href="{{ feedback_form_url }}"
+            class="btn btn-outline-primary btn-sm rounded-4 feedback-form-link"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Пройти опрос
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="card rounded-4 border-0 shadow-sm feedback-block mb-4">
+    <div class="card-body p-4 p-lg-5">
+      <div class="d-flex align-items-start gap-3 mb-3">
+        <div class="feedback-block-icon rounded-4 flex-shrink-0" aria-hidden="true">
+          <i class="bi bi-chat-heart"></i>
+        </div>
+        <div>
+          <h2 class="h5 fw-semibold mb-2">Нам важно ваше мнение</h2>
+          <p class="text-muted mb-2">
+            Спасибо за прохождение диагностики.
+          </p>
+          <p class="text-muted mb-2">
+            Мы продолжаем развивать систему и будем благодарны, если вы поделитесь своими впечатлениями. Ваши ответы помогут нам сделать сервис более понятным, удобным и полезным для родителей и специалистов.
+          </p>
+          <p class="text-muted mb-0">
+            Прохождение анкеты займёт всего 2–3 минуты.
+          </p>
+        </div>
+      </div>
+      <a
+        href="{{ feedback_form_url }}"
+        class="btn btn-outline-primary rounded-4 feedback-form-link"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Оставить отзыв
+      </a>
+    </div>
+  </div>
+  {% endif %}
+  <script>
+  (function () {
+    document.querySelectorAll('.feedback-form-link').forEach(function (link) {
+      if (link.dataset.feedbackTracked) return;
+      link.dataset.feedbackTracked = '1';
+      link.addEventListener('click', function () {
+        try {
+          if (typeof ym === 'function') {
+            ym(108705828, 'reachGoal', 'feedback_form_opened');
+          }
+        } catch (e) {}
+      });
+    });
+  })();
+  </script>
+  <style>
+    .feedback-block {
+      background: linear-gradient(135deg, rgba(47, 111, 237, 0.04), rgba(255, 255, 255, 1));
+    }
+    .feedback-block-icon {
+      width: 2.75rem;
+      height: 2.75rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(47, 111, 237, 0.1);
+      color: var(--soft-blue, #2f6fed);
+      font-size: 1.25rem;
+    }
+  </style>
+{% endif %}

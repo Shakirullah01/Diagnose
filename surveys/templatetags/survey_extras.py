@@ -4,7 +4,12 @@ import math
 
 from django import template
 
-from surveys.age_utils import format_ezhs_skill_age_label
+from surveys.age_utils import (
+    format_age_months,
+    format_ezhs_skill_age_label,
+    format_months_from_to,
+    months_noun,
+)
 
 register = template.Library()
 
@@ -31,4 +36,31 @@ def floor_months(value):
         return int(math.floor(float(value)))
     except (TypeError, ValueError):
         return value
+
+
+@register.filter
+def months_word(value):
+    """Склонение «месяц» для числа: {{ 3|months_word }} → месяца."""
+    if value is None or value == "":
+        return "месяцев"
+    try:
+        return months_noun(int(math.floor(float(value))))
+    except (TypeError, ValueError):
+        return "месяцев"
+
+
+@register.filter
+def format_months(value):
+    """«12 месяцев», «1 месяц»: {{ age|format_months }}."""
+    return format_age_months(value)
+
+
+@register.filter
+def months_range_from_to(bounds):
+    """«от 2 до 16 месяцев» для пары (low, high)."""
+    try:
+        low, high = bounds
+        return format_months_from_to(low, high)
+    except (TypeError, ValueError):
+        return ""
 

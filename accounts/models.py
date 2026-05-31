@@ -31,7 +31,7 @@ class UserManager(BaseUserManager):
 
 class User(AbstractUser):
     username = None
-    email = models.EmailField(unique=True)
+    email = models.EmailField(unique=True, verbose_name="Email")
 
     ROLE_PARENT = "parent"
     ROLE_SPECIALIST = "specialist"
@@ -54,6 +54,10 @@ class User(AbstractUser):
     REQUIRED_FIELDS: list[str] = []
 
     objects = UserManager()
+
+    class Meta:
+        verbose_name = "Пользователь"
+        verbose_name_plural = "Пользователи системы"
 
     def __str__(self) -> str:
         return self.email

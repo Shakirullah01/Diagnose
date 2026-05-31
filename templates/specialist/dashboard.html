@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load survey_extras %}
 
 {% block title %}Панель специалиста{% endblock %}
 
@@ -115,12 +116,14 @@
                       {% endif %}
                     </td>
                     <td>
-                      {% if session.child_profile %}
-                        {{ session.child_age_months|floor_months|default:session.child_profile.age_months }} мес.
+                      {% if session.child_age_months is not None %}
+                        {{ session.child_age_months|format_months }}
+                      {% elif session.child_profile %}
+                        {{ session.child_profile.age_months_float|format_months }}
                       {% elif session.child and session.child.age_months %}
-                        {{ session.child.age_months }} мес.
+                        {{ session.child.age_months|format_months }}
                       {% else %}
-                        {{ session.child_age_months|floor_months|default:"—" }}{% if session.child_age_months %} мес.{% endif %}
+                        —
                       {% endif %}
                     </td>
                     <td>{{ session.survey_type.name }}</td>

@@ -16,7 +16,7 @@ from children.forms import ChildProfileForm
 from .kid_scoring import score_kid_session
 from .mchat_scoring import RISK_TEXTS, build_mchat_result, infer_answer_from_score, score_for_answer
 from .forms import GuestContactForm, GuestSurveyStartForm
-from .age_utils import calculate_age_months_float, format_ezhs_skill_age_label, gender_for_display
+from .age_utils import calculate_age_months_float, format_ezhs_skill_age_label, format_months_from_to, gender_for_display
 from .models import Answer, AnswerOption, Question, SpecialistNote, SurveySession, SurveyScaleOption, SurveyType
 from .rcdi_scoring import score_rcdi_session
 from .result_display import build_development_result_context
@@ -25,8 +25,8 @@ from .ejs_text import is_ezhs_legacy_change_question, is_ezhs_satisfaction_quest
 from .decorators import allow_yandex_metrika_frames
 from .reminders import sync_survey_reminder_for_completed_session
 from .pdf_reports import (
-    build_parent_pdf_context,
-    build_specialist_pdf_context,
+    FULL_REPORT_TEMPLATE,
+    build_full_pdf_context,
     pdf_filename,
     pdf_http_response,
     render_pdf,
@@ -141,13 +141,13 @@ def _survey_age_allowed(slug: str, age_months: float | None) -> tuple[bool, str]
         return False, "Не удалось определить возраст ребёнка."
     age = float(age_months)
     if slug == "kdi" and not (2 <= age <= 16):
-        return False, "Опрос KID доступен для возраста от 2 до 16 месяцев."
+        return False, f"Опрос KID доступен для возраста {format_months_from_to(2, 16)}."
     if slug == "rcdi" and not (14 <= age <= 42):
-        return False, "Опрос RCDI доступен для возраста от 14 до 42 месяцев."
+        return False, f"Опрос RCDI доступен для возраста {format_months_from_to(14, 42)}."
     if slug == "m-chat" and not (16 <= age <= 30):
-        return False, "Опрос M-CHAT доступен для возраста от 16 до 30 месяцев."
+        return False, f"Опрос M-CHAT доступен для возраста {format_months_from_to(16, 30)}."
     if slug == "ezhs" and not (0 <= age <= 36):
-        return False, "Опрос ЕЖС доступен для возраста от 0 до 36 месяцев."
+        return False, f"Опрос ЕЖС доступен для возраста {format_months_from_to(0, 36)}."
     return True, ""
 
 
@@ -457,7 +457,7 @@ def survey_start(request, slug: str):
                     child_age_months = float(int(raw))
                     low, high = ask_age
                     if int(child_age_months) < low or int(child_age_months) > high:
-                        age_error = f"Укажите возраст от {low} до {high} месяцев."
+                        age_error = f"Укажите возраст {format_months_from_to(low, high)}."
                 except (ValueError, TypeError):
                     age_error = "Введите целое число (возраст в месяцах)."
             if age_error:
@@ -978,8 +978,8 @@ def survey_result_pdf(request, slug: str, session_id: int):
             return HttpResponseForbidden("Доступ запрещён.")
     if session.completed_at is None:
         return HttpResponseForbidden("Опрос ещё не завершён.")
-    context = build_parent_pdf_context(session, slug)
-    pdf_bytes = render_pdf("reports/parent_report_pdf.html", context)
+    context = build_full_pdf_context(session, slug)
+    pdf_bytes = render_pdf(FULL_REPORT_TEMPLATE, context)
     filename = pdf_filename("parent_result", slug, session.completed_at)
     return pdf_http_response(pdf_bytes, filename)
 
@@ -1262,8 +1262,8 @@ def specialist_case_pdf(request, pk: int):
         pk=pk,
         consent_to_send=True,
     )
-    context = build_specialist_pdf_context(session)
-    pdf_bytes = render_pdf("reports/specialist_report_pdf.html", context)
+    context = build_full_pdf_context(session)
+    pdf_bytes = render_pdf(FULL_REPORT_TEMPLATE, context)
     when = session.completed_at or session.started_at
     filename = pdf_filename("specialist_report", session.survey_type.slug, when)
     return pdf_http_response(pdf_bytes, filename)

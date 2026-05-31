@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load survey_extras %}
 
 {% block title %}Кейс #{{ session.id }} | Панель специалиста{% endblock %}
 
@@ -42,7 +43,7 @@
             <div class="row g-2 small">
               <div class="col-md-6"><strong>Имя:</strong> {{ session.child_profile.child_name|default:"—" }}</div>
               <div class="col-md-6"><strong>Дата рождения:</strong> {{ session.child_profile.birth_date|date:"d.m.Y"|default:"—" }}</div>
-              <div class="col-md-4"><strong>Возраст:</strong> {{ session.child_age_months|floor_months|default:"—" }}{% if session.child_age_months %} мес.{% endif %}</div>
+              <div class="col-md-4"><strong>Возраст:</strong> {% if session.child_age_months is not None %}{{ session.child_age_months|format_months }}{% else %}—{% endif %}</div>
               <div class="col-md-4"><strong>Пол:</strong> {{ session.child_profile.gender|default:"—" }}</div>
               <div class="col-md-4"><strong>Неделя рождения:</strong> {{ session.child_profile.birth_week|default:"—" }}</div>
               <div class="col-md-6"><strong>Состояние:</strong> {{ session.child_profile.get_child_health_display|default:"—" }}</div>
@@ -52,7 +53,7 @@
             <div class="row g-2 small">
               <div class="col-md-6"><strong>Имя:</strong> {{ session.guest_child_profile_data.child_name|default:"—" }}</div>
               <div class="col-md-6"><strong>Дата рождения:</strong> {{ session.guest_birth_date|date:"d.m.Y"|default:"—" }}</div>
-              <div class="col-md-4"><strong>Возраст:</strong> {{ session.child_age_months|floor_months|default:"—" }}{% if session.child_age_months %} мес.{% endif %}</div>
+              <div class="col-md-4"><strong>Возраст:</strong> {% if session.child_age_months is not None %}{{ session.child_age_months|format_months }}{% else %}—{% endif %}</div>
               <div class="col-md-4"><strong>Пол:</strong>
                 {% if session.guest_gender == "male" %}Мужской{% elif session.guest_gender == "female" %}Женский{% else %}—{% endif %}
               </div>
@@ -169,14 +170,14 @@
             </p>
             <p class="mb-0">
               <span class="text-muted small d-block">Возраст</span>
-              {% if session.child_profile %}
-                <span>{{ session.child_age_months|floor_months|default:session.child_profile.age_months }}{% if session.child_age_months or session.child_profile.age_months %} мес.{% else %}—{% endif %}</span>
-              {% elif session.guest_child_profile_data %}
-                <span>{{ session.child_age_months|floor_months|default:"—" }}{% if session.child_age_months %} мес.{% endif %}</span>
+              {% if session.child_age_months is not None %}
+                <span>{{ session.child_age_months|format_months }}</span>
+              {% elif session.child_profile and session.child_profile.age_months_float %}
+                <span>{{ session.child_profile.age_months_float|format_months }}</span>
               {% elif session.child and session.child.age_months %}
-                <span>{{ session.child.age_months }} мес.</span>
+                <span>{{ session.child.age_months|format_months }}</span>
               {% else %}
-                <span>{{ session.child_age_months|floor_months|default:"—" }}{% if session.child_age_months %} мес.{% endif %}</span>
+                <span>—</span>
               {% endif %}
             </p>
           </div>
