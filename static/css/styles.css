@@ -37,13 +37,54 @@
   object-fit: cover;
 }
 
-.brand-mark{
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, rgba(47,111,237,.2), rgba(47,111,237,.55));
-  border: 1px solid rgba(47,111,237,.35);
-  box-shadow: 0 .25rem 1rem rgba(0,0,0,.06);
+.brand-logo{
+  object-fit: contain;
+  flex-shrink: 0;
+  border-radius: 22%;
+}
+
+.brand-logo--navbar{
+  height: 50px;
+  width: auto;
+  max-height: 55px;
+}
+
+.brand-logo--auth{
+  width: 150px;
+  max-width: 100%;
+  height: auto;
+  border-radius: 1.25rem;
+}
+
+.brand-logo--home{
+  width: 200px;
+  max-width: 100%;
+  height: auto;
+  border-radius: 1.5rem;
+}
+
+.brand-logo--footer{
+  height: 46px;
+  width: auto;
+}
+
+@media (min-width: 768px){
+  .brand-logo--navbar{
+    height: 62px;
+    max-height: 66px;
+  }
+
+  .brand-logo--auth{
+    width: 180px;
+  }
+
+  .brand-logo--footer{
+    height: 56px;
+  }
+
+  .brand-logo--home{
+    width: 240px;
+  }
 }
 
 /* Главное меню: единый вид, активная страница */

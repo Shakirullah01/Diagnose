@@ -8,6 +8,7 @@
       <div class="col-12 col-md-8 col-lg-5">
         <div class="card rounded-4 border-0 shadow-sm">
           <div class="card-body p-4 p-lg-5">
+            {% include "includes/logo.html" with size="auth" extra_class="d-block mx-auto mb-4" %}
             <h1 class="h4 fw-semibold mb-1">Регистрация</h1>
             <p class="text-muted mb-4">Это поможет сохранять историю прохождения опросников.</p>
             {% if form.non_field_errors %}
