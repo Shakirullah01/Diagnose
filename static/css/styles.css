@@ -47,6 +47,7 @@
   height: 50px;
   width: auto;
   max-height: 55px;
+  border-radius: 12px;
 }
 
 .brand-logo--auth{
@@ -66,6 +67,7 @@
 .brand-logo--footer{
   height: 46px;
   width: auto;
+  border-radius: 12px;
 }
 
 @media (min-width: 768px){
