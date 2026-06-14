@@ -3,5 +3,6 @@
   src="{% if size == 'navbar' or size == 'footer' %}{% static 'img/logo_nav.jpeg' %}{% else %}{% static 'img/logo.jpeg' %}{% endif %}"
   alt="{{ alt|default:'Система ранней диагностики развития детей' }}"
   class="brand-logo brand-logo--{{ size|default:'navbar' }}{% if extra_class %} {{ extra_class }}{% endif %}"
+  {% if size == 'navbar' %}width="48" height="48"{% elif size == 'footer' %}width="44" height="44"{% elif size == 'auth' %}width="180" height="180"{% endif %}
   decoding="async"
 >

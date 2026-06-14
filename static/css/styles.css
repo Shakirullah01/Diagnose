@@ -40,40 +40,52 @@
 .brand-logo{
   object-fit: contain;
   flex-shrink: 0;
+  display: block;
+  max-width: 100%;
   border-radius: 22%;
 }
 
-.brand-logo--navbar{
-  height: 50px;
-  width: auto;
-  max-height: 55px;
+.navbar-brand{
+  max-width: calc(100% - 3.5rem);
+  overflow: hidden;
+}
+
+.navbar-brand .brand-logo--navbar{
+  height: 48px;
+  width: 48px;
+  max-height: 48px;
+  max-width: 48px;
   border-radius: 12px;
 }
 
 .brand-logo--auth{
   width: 150px;
-  max-width: 100%;
+  max-width: min(180px, 100%);
   height: auto;
   border-radius: 1.25rem;
 }
 
 .brand-logo--home{
   width: 200px;
-  max-width: 100%;
+  max-width: min(240px, 100%);
   height: auto;
   border-radius: 1.5rem;
 }
 
 .brand-logo--footer{
-  height: 46px;
-  width: auto;
+  height: 44px;
+  width: 44px;
+  max-height: 44px;
+  max-width: 44px;
   border-radius: 12px;
 }
 
 @media (min-width: 768px){
-  .brand-logo--navbar{
-    height: 62px;
-    max-height: 66px;
+  .navbar-brand .brand-logo--navbar{
+    height: 52px;
+    width: 52px;
+    max-height: 52px;
+    max-width: 52px;
   }
 
   .brand-logo--auth{
@@ -81,7 +93,10 @@
   }
 
   .brand-logo--footer{
-    height: 56px;
+    height: 48px;
+    width: 48px;
+    max-height: 48px;
+    max-width: 48px;
   }
 
   .brand-logo--home{
