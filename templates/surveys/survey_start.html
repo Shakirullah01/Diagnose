@@ -9,7 +9,11 @@
       <div class="col-12 col-lg-8">
         <div class="card rounded-4 border-0 shadow-sm">
           <div class="card-body p-4 p-lg-5">
-            <h1 class="h3 fw-semibold mb-4">{{ instruction_title }}</h1>
+            <h1 class="h3 fw-semibold mb-3">{{ instruction_title }}</h1>
+
+            {% if scale_description %}
+              <p class="text-muted mb-4">{{ scale_description }}</p>
+            {% endif %}
 
             {% if not guest_mode %}
               <div class="survey-instruction-body mb-4">

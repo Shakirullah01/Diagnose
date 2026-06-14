@@ -140,11 +140,11 @@
               <div class="card rounded-4 border-0 shadow-sm">
                 <div class="card-body p-4">
                   <div class="mb-3">
-                    <div class="fw-semibold d-flex gap-2 align-items-start">
+                    <div class="survey-question-text fw-semibold">
                       <span class="question-number">
                         {% if survey_slug == 'ezhs' %}{{ forloop.counter }}.{% else %}{{ first_index|add:forloop.counter0 }}.{% endif %}
                       </span>
-                      <span>{{ question.text }}</span>
+                      <span class="question-body">{{ question.text }}</span>
                     </div>
                     {% if survey_slug == 'ezhs' and question.ezhs_age_display %}
                       <div class="small text-muted ms-4 ps-2 mt-1">{{ question.ezhs_age_display }}</div>
@@ -403,10 +403,23 @@
     })();
   </script>
   <style>
+    .survey-question-text {
+      display: flex;
+      gap: 0.5rem;
+      align-items: flex-start;
+    }
     .question-number {
-      min-width: 1.7rem;
+      flex: 0 0 auto;
+      min-width: 2.75rem;
       color: #2f6fed;
       font-weight: 700;
+      white-space: nowrap;
+    }
+    .question-body {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
     .option-chip {
       position: relative;
