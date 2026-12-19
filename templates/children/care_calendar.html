@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}{{ case.child_name }} — календарь занятий{% endblock %}
+
+{% block content %}
+<div class="container specialist-queue pb-4">
+  <div class="mb-3">
+    {% if case.profile_id %}
+      <a class="btn btn-sm btn-outline-primary rounded-4" href="{% url 'child_profile_detail' case.profile_id %}">← К карточке ребёнка</a>
+    {% else %}
+      <a class="btn btn-sm btn-outline-primary rounded-4" href="{% url 'parent_dashboard' %}">← Мои дети</a>
+    {% endif %}
+  </div>
+
+  <header class="mb-4">
+    <h1 class="h3 fw-semibold mb-1">Занятия: {{ case.child_name }}</h1>
+    <p class="text-muted small mb-0">
+      Специалист: <strong class="text-body">{{ case.specialist.get_full_name|default:case.specialist.email }}</strong>
+    </p>
+  </header>
+
+  {% include "includes/exercise_calendar.html" %}
+</div>
+{% endblock %}

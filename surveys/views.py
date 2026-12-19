@@ -19,11 +19,18 @@ from .forms import GuestContactForm, GuestSurveyStartForm
 from .age_utils import calculate_age_months_float, format_ezhs_skill_age_label, format_months_from_to, gender_for_display
 from .models import Answer, AnswerOption, Question, SpecialistNote, SurveySession, SurveyScaleOption, SurveyType
 from .rcdi_scoring import score_rcdi_session
+from .parent_llm_summary import get_or_create_parent_llm_summary
 from .result_display import build_development_result_context
 from .ejs_result import build_ejs_result
 from .ejs_text import is_ezhs_legacy_change_question, is_ezhs_satisfaction_question
 from .decorators import allow_yandex_metrika_frames
 from .reminders import sync_survey_reminder_for_completed_session
+from .priority import compute_dynamics_d, find_previous_session
+from .care import cases_with_child, identity, shared_child_results
+from .queue_dashboard import child_decision, clustering_context, dashboard_context, screening_context
+from .queue_state import states_for
+from .queue_intake import share_screening
+from .queue_recovery import prepare_queue_sessions
 from .pdf_reports import (
     FULL_REPORT_TEMPLATE,
     build_full_pdf_context,
@@ -140,6 +147,17 @@ def home(request):
 
 def _is_specialist(user) -> bool:
     return user.is_authenticated and getattr(user, "is_specialist", False)
+
+
+def _can_open_family_result(user, session):
+    """Keep anonymous guest links, but never let them stand in for a parent's consent."""
+    if session.child_profile_id:
+        return user.is_authenticated and session.child_profile.parent_id == user.pk
+    if session.child_id:
+        return user.is_authenticated and session.child.parent_id == user.pk
+    if session.user_id:
+        return user.is_authenticated and session.user_id == user.pk
+    return not user.is_authenticated
 
 
 def _is_parent(user) -> bool:
@@ -417,6 +435,7 @@ def survey_start(request, slug: str):
 
     # Parent flow: child profile is required for all surveys.
     child_profile = None
+    retest_of = None
     if not guest_mode and slug in ("kdi", "rcdi", "m-chat", "ezhs"):
         profile_id = request.GET.get("child_profile")
         if not profile_id:
@@ -430,6 +449,18 @@ def survey_start(request, slug: str):
                 return redirect("parent_dashboard")
         except (ValueError, TypeError):
             return redirect("parent_dashboard")
+
+        raw_retest = (request.GET.get("retest_of") or "").strip()
+        if raw_retest.isdigit() and child_profile is not None:
+            retest_of = (
+                SurveySession.objects.filter(
+                    pk=int(raw_retest),
+                    child_profile_id=child_profile.id,
+                    survey_type_id=survey_type.id,
+                    completed_at__isnull=False,
+                )
+                .first()
+            )
 
     title = SURVEY_LABELS.get(slug, slug.upper())
     instruction = SURVEY_INSTRUCTIONS[slug]
@@ -473,6 +504,18 @@ def survey_start(request, slug: str):
             if age_error:
                 pass
             else:
+                # retest_of may come from GET (link) or hidden POST field
+                post_retest = (request.POST.get("retest_of") or "").strip()
+                preferred_prev = retest_of
+                if preferred_prev is None and post_retest.isdigit() and child_profile is not None:
+                    preferred_prev = (
+                        SurveySession.objects.filter(
+                            pk=int(post_retest),
+                            child_profile_id=child_profile.id,
+                            survey_type_id=survey_type.id,
+                            completed_at__isnull=False,
+                        ).first()
+                    )
                 session = SurveySession.objects.create(
                     user=request.user if request.user.is_authenticated else None,
                     child_profile=child_profile,
@@ -480,6 +523,7 @@ def survey_start(request, slug: str):
                     child_age_months=child_age_months
                     if child_age_months is not None
                     else (child_profile.age_months_float() if child_profile else None),
+                    previous_session=preferred_prev,
                 )
                 return redirect(_survey_page_url_with_session(slug, session.pk))
 
@@ -498,6 +542,8 @@ def survey_start(request, slug: str):
         "guest_mode": guest_mode,
         "guest_form": guest_form,
         "guest_gender_required": slug == "rcdi",
+        "retest_of": retest_of,
+        "is_retest": retest_of is not None,
     }
     return render(request, "surveys/survey_start.html", context)
 
@@ -514,8 +560,10 @@ def survey_page(request, slug: str):
             sid = int(session_id_raw)
             survey_session = SurveySession.objects.filter(
                 pk=sid, survey_type__slug=slug, completed_at__isnull=True
-            ).select_related("survey_type", "child_profile").first()
+            ).select_related("survey_type", "child_profile", "child").first()
             if survey_session:
+                if not _can_open_family_result(request.user, survey_session):
+                    return HttpResponseForbidden("Доступ запрещён.")
                 ok, err_msg = _survey_age_allowed(slug, survey_session.child_age_months)
                 if not ok:
                     messages.error(request, err_msg)
@@ -770,6 +818,16 @@ def survey_page(request, slug: str):
         if slug == "ezhs":
             save_fields.extend(["ejs_routine_analysis", "problematic_routines_count", "recommended_specialist_consultation"])
         survey_session.save(update_fields=save_fields)
+        # Family comparisons may use private results. Specialist ranking never does.
+        if slug in ("kdi", "rcdi"):
+            previous = find_previous_session(survey_session, preferred_id=survey_session.previous_session_id)
+            d, detail = compute_dynamics_d(survey_session, previous)
+            survey_session.previous_session = previous
+            survey_session.dynamics_score = d if previous else None
+            survey_session.dynamics_detail = detail
+            survey_session.save(
+                update_fields=["previous_session", "dynamics_score", "dynamics_detail"]
+            )
         sync_survey_reminder_for_completed_session(survey_session)
         return redirect("survey_result", slug=slug, session_id=survey_session.pk)
 
@@ -847,18 +905,14 @@ def survey_result(request, slug: str, session_id: int):
     if _is_specialist(request.user):
         return redirect("specialist_dashboard")
     session = get_object_or_404(
-        SurveySession.objects.select_related("survey_type", "child_profile", "child", "user"),
+        SurveySession.objects.select_related(
+            "survey_type", "child_profile", "child", "user", "previous_session"
+        ),
         pk=session_id,
         survey_type__slug=slug,
     )
-    if request.user.is_authenticated and not _is_specialist(request.user):
-        owner_ok = False
-        if session.user_id and session.user_id == request.user.id:
-            owner_ok = True
-        if session.child_profile_id and session.child_profile and session.child_profile.parent_id == request.user.id:
-            owner_ok = True
-        if not owner_ok:
-            return HttpResponseForbidden("Доступ запрещён.")
+    if not _can_open_family_result(request.user, session):
+        return HttpResponseForbidden("Доступ запрещён.")
     if session.completed_at is None:
         messages.info(request, "Этот опрос ещё не завершён. Продолжите заполнение черновика.")
         return redirect(reverse("survey_page", args=[slug]) + f"?session_id={session.pk}")
@@ -875,8 +929,7 @@ def survey_result(request, slug: str, session_id: int):
                     )
                     return redirect(reverse("guest_specialist_submit", args=[slug, session.pk]))
 
-            session.consent_to_send = True
-            session.save(update_fields=["consent_to_send"])
+            share_screening(session)
             return redirect(
                 f"{reverse('survey_result', kwargs={'slug': slug, 'session_id': session_id})}"
                 f"?ym_goal=result_sent_to_specialist"
@@ -908,6 +961,13 @@ def survey_result(request, slug: str, session_id: int):
             messages.success(request, "Ваш выбор сохранён.")
             return redirect("survey_result", slug=slug, session_id=session_id)
 
+    dynamics_compare = None
+    if slug in ("kdi", "rcdi"):
+        prev = find_previous_session(session, preferred_id=session.previous_session_id)
+        if prev:
+            d, detail = compute_dynamics_d(session, prev)
+            dynamics_compare = {"previous": prev, "d": d, "detail": detail}
+
     context = {
         "survey_slug": slug,
         "survey_title": SURVEY_LABELS.get(slug, slug.upper()),
@@ -915,8 +975,13 @@ def survey_result(request, slug: str, session_id: int):
         "guest_mode": session.user_id is None,
         "guest_has_child_anketa": bool(session.guest_child_profile_data),
         "guest_has_contact": bool(session.guest_contact_data),
+        "dynamics_compare": dynamics_compare,
     }
     context.update(build_development_result_context(session, slug))
+    if slug in ("kdi", "rcdi") and context.get("development_result"):
+        context["parent_llm_summary"] = get_or_create_parent_llm_summary(session, context)
+    else:
+        context["parent_llm_summary"] = (session.parent_llm_summary or "").strip() or None
     if slug == "ezhs":
         routine_counts = _ezhs_routine_question_counts(session)
         stored_disc = None
@@ -979,14 +1044,8 @@ def survey_result_pdf(request, slug: str, session_id: int):
         pk=session_id,
         survey_type__slug=slug,
     )
-    if request.user.is_authenticated and not _is_specialist(request.user):
-        owner_ok = False
-        if session.user_id and session.user_id == request.user.id:
-            owner_ok = True
-        if session.child_profile_id and session.child_profile and session.child_profile.parent_id == request.user.id:
-            owner_ok = True
-        if not owner_ok:
-            return HttpResponseForbidden("Доступ запрещён.")
+    if not _can_open_family_result(request.user, session):
+        return HttpResponseForbidden("Доступ запрещён.")
     if session.completed_at is None:
         return HttpResponseForbidden("Опрос ещё не завершён.")
     context = build_full_pdf_context(session, slug)
@@ -1010,7 +1069,7 @@ def guest_specialist_submit(request, slug: str, session_id: int):
         survey_type__slug=slug,
     )
 
-    if session.user_id is not None:
+    if session.user_id is not None or session.child_profile_id or session.child_id:
         # Встроенная логика проекта ожидает отдельный кабинет для родителей.
         return HttpResponseForbidden("Доступ запрещён.")
 
@@ -1036,23 +1095,12 @@ def guest_specialist_submit(request, slug: str, session_id: int):
             guest_child_data["seizures"] = seizures
             guest_child_data["gender"] = "Мужской" if gender == "male" else "Женский"
 
-            session.guest_child_profile_data = guest_child_data
-            session.guest_contact_data = contact_form.cleaned_data
-
-            # Обновляем агрегированные guest-поля (используются для RCDI нормы).
-            session.guest_birth_date = birth_date
-            session.guest_gender = gender
-
-            session.consent_to_send = True
-            session.save(
-                update_fields=[
-                    "guest_child_profile_data",
-                    "guest_contact_data",
-                    "guest_birth_date",
-                    "guest_gender",
-                    "consent_to_send",
-                ]
-            )
+            share_screening(session, guest_fields={
+                "guest_child_profile_data": guest_child_data,
+                "guest_contact_data": contact_form.cleaned_data,
+                "guest_birth_date": birth_date,
+                "guest_gender": gender,
+            })
             messages.success(request, "Спасибо! Мы сохранили анкету и контакты и отправили данные специалисту.")
             return redirect(
                 f"{reverse('survey_result', kwargs={'slug': slug, 'session_id': session.pk})}"
@@ -1088,94 +1136,31 @@ def _specialist_required(user) -> bool:
 @login_required
 @user_passes_test(_specialist_required)
 def specialist_dashboard(request):
-    sessions_qs = (
-        SurveySession.objects.select_related("child_profile", "child", "user", "survey_type")
-        .filter(consent_to_send=True)
-        .order_by("-started_at")
-    )
-    survey_filter = (request.GET.get("survey") or "").strip()
-    risk_filter = (request.GET.get("risk") or "").strip()
-    status_filter = (request.GET.get("status") or "").strip()
-    age_min = (request.GET.get("age_min") or "").strip()
-    age_max = (request.GET.get("age_max") or "").strip()
+    return render(request, "specialist/dashboard.html", dashboard_context(request))
 
-    if survey_filter:
-        sessions_qs = sessions_qs.filter(survey_type__slug=survey_filter)
-    if status_filter:
-        sessions_qs = sessions_qs.filter(status=status_filter)
-    if age_min.isdigit():
-        sessions_qs = sessions_qs.filter(child_age_months__gte=float(age_min))
-    if age_max.isdigit():
-        sessions_qs = sessions_qs.filter(child_age_months__lte=float(age_max))
 
-    sessions = list(sessions_qs)
-    if risk_filter == "risk":
-        sessions = [
-            s for s in sessions
-            if (s.survey_type.slug == "m-chat" and s.risk_level == "high")
-            or (s.survey_type.slug == "ezhs" and (s.problematic_routines_count or 0) >= 2)
-            or ("зона риска" in (s.per_category_status or {}).values())
-        ]
-    elif risk_filter == "borderline":
-        sessions = [
-            s for s in sessions
-            if (s.survey_type.slug == "m-chat" and s.risk_level == "medium")
-            or (s.survey_type.slug == "ezhs" and (s.problematic_routines_count or 0) == 1)
-            or ("пограничное состояние" in (s.per_category_status or {}).values())
-        ]
-    elif risk_filter == "normal":
-        sessions = [
-            s for s in sessions
-            if (s.survey_type.slug == "m-chat" and s.risk_level == "low")
-            or (s.survey_type.slug == "ezhs" and (s.problematic_routines_count or 0) == 0)
-            or (s.per_category_status and all(v == "норма" for v in (s.per_category_status or {}).values()))
-        ]
+@login_required
+@user_passes_test(_specialist_required)
+def specialist_clusters(request):
+    return render(request, "specialist/clusters.html", clustering_context(request))
 
-    for s in sessions:
-        if s.survey_type.slug == "m-chat" and s.risk_level:
-            s.risk_level = s.risk_level
-            continue
-        if s.survey_type.slug == "ezhs":
-            if (s.problematic_routines_count or 0) >= 2:
-                s.risk_level = "risk"
-            elif (s.problematic_routines_count or 0) == 1:
-                s.risk_level = "borderline"
-            else:
-                s.risk_level = "normal"
-            continue
-        statuses = list((s.per_category_status or {}).values())
-        if "зона риска" in statuses:
-            s.risk_level = "risk"
-        elif "пограничное состояние" in statuses:
-            s.risk_level = "borderline"
-        elif statuses:
-            s.risk_level = "normal"
-        else:
-            s.risk_level = "unknown"
 
-    total_cases = len(sessions)
-    new_cases = sum(1 for s in sessions if s.status == SurveySession.STATUS_NEW)
-    pending_cases = new_cases
-
-    context = {
-        "sessions": sessions,
-        "total_cases": total_cases,
-        "new_cases": new_cases,
-        "pending_cases": pending_cases,
-        "selected_survey": survey_filter,
-        "selected_risk": risk_filter,
-        "selected_status": status_filter,
-        "selected_age_min": age_min,
-        "selected_age_max": age_max,
-    }
-    return render(request, "specialist/dashboard.html", context)
+@login_required
+@user_passes_test(_specialist_required)
+def specialist_screenings(request):
+    return render(request, "specialist/screenings.html", screening_context(request))
 
 
 @login_required
 @user_passes_test(_specialist_required)
 def specialist_case_detail(request, pk: int):
     session = get_object_or_404(
-        SurveySession.objects.select_related("child_profile", "child", "user", "survey_type").prefetch_related(
+        SurveySession.objects.select_related(
+            "child_profile",
+            "child",
+            "user",
+            "survey_type",
+        ).prefetch_related(
             Prefetch(
                 "answers",
                 queryset=Answer.objects.select_related("question", "selected_option", "selected_scale_option").order_by("question__order"),
@@ -1184,8 +1169,13 @@ def specialist_case_detail(request, pk: int):
         ),
         pk=pk,
         consent_to_send=True,
+        completed_at__isnull=False,
     )
 
+    identity_field, child_id = identity(session)
+    case = cases_with_child().filter(**{identity_field: child_id}).first()
+    if case and case.specialist_id != request.user.pk:
+        return HttpResponseForbidden("Этого ребёнка уже сопровождает другой специалист.")
     if request.method == "POST":
         comment = request.POST.get("comment", "").strip()
         recommendation = request.POST.get("recommendation", "").strip()
@@ -1217,23 +1207,59 @@ def specialist_case_detail(request, pk: int):
         elif session.survey_type.slug == "m-chat":
             answer_text = "Да" if infer_answer_from_score(ans.question.order, ans.score) == "yes" else "Нет"
         answer_rows.append({"answer": ans, "answer_text": answer_text})
-    if session.survey_type.slug in ("kdi", "rcdi"):
-        pack = build_development_result_context(session, session.survey_type.slug)
-        for row in pack.get("result_rows", []):
-            detail_rows.append(
+
+    development_panels = []
+    slug = session.survey_type.slug
+    records = list(shared_child_results(session))
+    prepare_queue_sessions(records)
+    queue_state = states_for([session]).get(identity(session))
+    decision = child_decision(records, queue_state)
+    previous = None
+    if slug in ("kdi", "rcdi"):
+        previous = next((s for s in records if s.survey_type_id == session.survey_type_id
+                         and (s.completed_at, s.pk) < (session.completed_at, session.pk)), None)
+        # Порядок для специалиста: сначала первый (старый), потом текущий (новый)
+        ordered = []
+        if previous and previous.completed_at:
+            ordered.append(("previous", previous, "Первый результат", "Было"))
+        ordered.append(("current", session, "Текущий результат", "Сейчас" if previous else "Результат"))
+
+        for panel_id, sess_obj, title, badge in ordered:
+            pack = build_development_result_context(sess_obj, slug)
+            if not pack.get("development_result"):
+                continue
+            development_panels.append(
                 {
-                    "label": row["label"],
-                    "score": row["score"],
-                    "normal": row.get("normal_display", "—"),
-                    "warning": row.get("warning_display", "—"),
-                    "status": row.get("status", ""),
+                    "panel_id": panel_id,
+                    "panel_title": title,
+                    "badge_text": badge,
+                    "completed_at": sess_obj.completed_at,
+                    "age_months": sess_obj.child_age_months,
+                    "result_rows": pack.get("result_rows") or [],
+                    "chart_json": pack.get("chart_json") or "null",
+                    "radar_chart_json": pack.get("radar_chart_json") or "null",
+                    "final_conclusion_text": pack.get("final_conclusion_text") or sess_obj.result_text,
+                    "session_id": sess_obj.pk,
                 }
             )
-    elif session.survey_type.slug == "m-chat":
+            if panel_id == "current":
+                for row in pack.get("result_rows", []):
+                    detail_rows.append(
+                        {
+                            "label": row["label"],
+                            "score": row["score"],
+                            "normal": row.get("normal_display", "—"),
+                            "warning": row.get("warning_display", "—"),
+                            "status": row.get("status", ""),
+                        }
+                    )
+
+    ezhs_pack = None
+    if slug == "m-chat":
         for ans in session.answers.select_related("question").order_by("question__order"):
             if int(ans.score or 0) == 1:
                 mchat_failed_answers.append(ans)
-    elif session.survey_type.slug == "ezhs":
+    elif slug == "ezhs":
         stored_disc = None
         if isinstance(session.ejs_routine_analysis, dict):
             dr = session.ejs_routine_analysis.get("parent_discussion_requests")
@@ -1244,15 +1270,20 @@ def specialist_case_detail(request, pk: int):
             routine_question_counts=_ezhs_routine_question_counts(session),
             parent_discussion_requests=stored_disc,
         )
-    else:
-        ezhs_pack = None
 
     context = {
         "session": session,
+        "care_case": case,
+        "decision": decision,
+        "shared_records": records,
+        "queue_state": queue_state,
+        "previous_session": previous,
+        "development_panels": development_panels,
+        "has_retest_compare": len(development_panels) >= 2,
         "detail_rows": detail_rows,
         "mchat_failed_answers": mchat_failed_answers,
         "answer_rows": answer_rows,
-        "ezhs_result": ezhs_pack if session.survey_type.slug == "ezhs" else None,
+        "ezhs_result": ezhs_pack if slug == "ezhs" else None,
     }
     return render(request, "specialist/case_detail.html", context)
 
@@ -1272,7 +1303,11 @@ def specialist_case_pdf(request, pk: int):
         ),
         pk=pk,
         consent_to_send=True,
+        completed_at__isnull=False,
     )
+    field, child_id = identity(session)
+    if cases_with_child().filter(**{field: child_id}).exclude(specialist=request.user).exists():
+        return HttpResponseForbidden("Этого ребёнка уже сопровождает другой специалист.")
     context = build_full_pdf_context(session)
     pdf_bytes = render_pdf(FULL_REPORT_TEMPLATE, context)
     when = session.completed_at or session.started_at

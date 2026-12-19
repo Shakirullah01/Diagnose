@@ -12,3 +12,5 @@ db.sqlite3
 .DS_Store
 *.log
 *.tmp
+.env
+.env.local

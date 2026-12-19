@@ -1,0 +1,104 @@
+<section class="card rounded-4 border-0 shadow-sm mb-4" id="calendar">
+  <div class="card-body p-3 p-md-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <h2 class="h5 fw-semibold mb-0">Календарь занятий</h2>
+      {% if next_date %}
+        <a class="btn btn-sm btn-outline-primary rounded-4" href="?week={{ next_date|date:'Y-m-d' }}#calendar">
+          Ближайшее · {{ next_date|date:"d.m" }}
+        </a>
+      {% endif %}
+    </div>
+
+    <div class="calendar-week-nav mb-4">
+      <a class="btn btn-sm btn-outline-primary rounded-4" aria-label="Предыдущая неделя" href="?week={{ previous_week|date:'Y-m-d' }}#calendar">← Неделя</a>
+      <strong class="calendar-week-range">{{ monday|date:"d.m" }} — {{ sunday|date:"d.m.Y" }}</strong>
+      <a class="btn btn-sm btn-outline-primary rounded-4" aria-label="Следующая неделя" href="?week={{ next_week|date:'Y-m-d' }}#calendar">Неделя →</a>
+      <a class="btn btn-sm btn-link text-decoration-none" href="?week={{ today|date:'Y-m-d' }}#calendar">Эта неделя</a>
+      {% if next_date and next_date > sunday or next_date and next_date < monday %}
+        <a class="btn btn-sm btn-link text-decoration-none" href="?week={{ next_date|date:'Y-m-d' }}#calendar">К ближайшему занятию · {{ next_date|date:"d.m" }}</a>
+      {% endif %}
+    </div>
+
+    {% regroup days by date as schedule %}
+    {% if schedule %}
+      <div class="vstack gap-3">
+        {% for group in schedule %}
+          <div class="calendar-day">
+            <h3 class="h6 fw-semibold text-muted mb-2">
+              {{ group.grouper|date:"l, d E"|capfirst }}
+              {% if group.grouper == today %}
+                <span class="badge rounded-pill text-bg-primary-subtle text-primary ms-1">Сегодня</span>
+              {% endif %}
+            </h3>
+            <div class="vstack gap-2">
+              {% for day in group.list %}
+                <article class="calendar-lesson{% if day.status == 'done' %} is-done{% elif day.status == 'skipped' %} is-skipped{% endif %}">
+                  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <h4 class="h6 fw-semibold mb-0">{{ day.assignment.title }}</h4>
+                    <span class="badge rounded-pill {% if day.status == 'done' %}text-bg-success-subtle text-success{% elif day.status == 'skipped' %}text-bg-secondary{% else %}text-bg-primary-subtle text-primary{% endif %}">
+                      {{ day.get_status_display }}
+                    </span>
+                    {% if day.assignment.duration_minutes %}
+                      <span class="small text-muted">{{ day.assignment.duration_minutes }} мин.</span>
+                    {% endif %}
+                  </div>
+
+                  <dl class="calendar-meta mb-0">
+                    {% if day.assignment.development_area %}
+                      <div><dt>Область развития</dt><dd>{{ day.assignment.development_area }}</dd></div>
+                    {% endif %}
+                    <div><dt>Цель</dt><dd>{{ day.assignment.goal }}</dd></div>
+                    {% if day.assignment.materials %}
+                      <div><dt>Что подготовить</dt><dd>{{ day.assignment.materials|linebreaksbr }}</dd></div>
+                    {% endif %}
+                    <div><dt>Как заниматься</dt><dd>{{ day.instructions_override|default:day.assignment.instructions|linebreaksbr }}</dd></div>
+                    {% if day.assignment.easier_version %}
+                      <div><dt>Если пока трудно</dt><dd>{{ day.assignment.easier_version|linebreaksbr }}</dd></div>
+                    {% endif %}
+                    {% if day.assignment.observation %}
+                      <div><dt>Что заметить</dt><dd>{{ day.assignment.observation|linebreaksbr }}</dd></div>
+                    {% endif %}
+                  </dl>
+
+                  {% if day.assignment.resource_url %}
+                    <a class="btn btn-sm btn-outline-primary rounded-4 mt-3" href="{{ day.assignment.resource_url }}" rel="noreferrer">Материал от специалиста</a>
+                  {% endif %}
+
+                  {% if specialist_view %}
+                    {% if day.parent_note %}
+                      <div class="calendar-note mt-3">
+                        <div class="small fw-semibold mb-1">Ответ родителя</div>
+                        <div class="small mb-0">{{ day.parent_note|linebreaksbr }}</div>
+                      </div>
+                    {% endif %}
+                    {% if day.status == 'planned' and day.date >= today %}
+                      <a class="btn btn-sm btn-outline-primary rounded-4 mt-3" href="{% url 'care_change_day' day.pk %}">Изменить дату или инструкцию</a>
+                    {% endif %}
+                  {% else %}
+                    <details class="mt-3" {% if day.status == 'planned' and day.date == today %}open{% endif %}>
+                      <summary class="fw-semibold text-primary">
+                        {% if day.status == 'planned' %}Отметить занятие{% else %}Посмотреть или изменить отметку{% endif %}
+                      </summary>
+                      <form method="post" class="mt-3" action="{% url 'exercise_feedback' case.pk day.pk %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="scheduled_for" value="{{ day.date|date:'Y-m-d' }}">
+                        <label for="note-{{ day.pk }}" class="form-label small text-muted">Комментарий специалисту (необязательно)</label>
+                        <textarea name="parent_note" id="note-{{ day.pk }}" maxlength="2000" rows="2" class="form-control rounded-4 mb-3" placeholder="Что получилось? Что оказалось трудным?">{{ day.parent_note }}</textarea>
+                        <div class="d-flex flex-wrap gap-2">
+                          <button name="status" value="done" class="btn btn-sm btn-primary rounded-4">Выполнено</button>
+                          <button name="status" value="skipped" class="btn btn-sm btn-outline-secondary rounded-4">Пропустили</button>
+                        </div>
+                      </form>
+                    </details>
+                  {% endif %}
+                </article>
+              {% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-muted small mb-0">На эту неделю занятий пока нет.</p>
+    {% endif %}
+  </div>
+</section>

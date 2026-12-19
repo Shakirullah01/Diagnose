@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% load survey_extras %}
+
+{% block title %}M-CHAT и ЕЖС{% endblock %}
+
+{% block content %}
+<div class="container specialist-queue pb-4">
+  {% url 'specialist_screenings' as screenings_url %}
+
+  <header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-semibold mb-0">M-CHAT / ЕЖС</h1>
+      <p class="text-muted small mb-0 mt-1">Отдельный список скринингов, без очереди KID и RCDI</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <span class="badge rounded-pill text-bg-light border px-3 py-2">
+        Детей · {{ total_cases }}
+        {% if attention_cases %}<span class="text-danger ms-1">· риск {{ attention_cases }}</span>{% endif %}
+        {% if pending_cases %}<span class="text-primary ms-1">· новых {{ pending_cases }}</span>{% endif %}
+      </span>
+      <a class="btn btn-outline-primary rounded-4" href="{% url 'specialist_dashboard' %}">К очереди KID/RCDI</a>
+    </div>
+  </header>
+
+  <nav class="queue-tabs mb-3" aria-label="Методики скрининга">
+    <a class="queue-tab{% if not filters.survey %} is-active{% endif %}"
+       {% if not filters.survey %}aria-current="page"{% endif %}
+       href="{{ screenings_url }}{% querystring survey=None %}">Все · {{ total_cases }}</a>
+    {% for method in methods %}
+      <a class="queue-tab{% if filters.survey == method.key %} is-active{% endif %}"
+         {% if filters.survey == method.key %}aria-current="page"{% endif %}
+         href="{{ screenings_url }}{% querystring survey=method.key %}">{{ method.label }} · {{ method.count }}</a>
+    {% endfor %}
+  </nav>
+
+  <form method="get" action="{{ screenings_url }}" class="card rounded-4 border-0 shadow-sm mb-4">
+    <div class="card-body p-3 p-md-4">
+      {% if filters.survey %}<input type="hidden" name="survey" value="{{ filters.survey }}">{% endif %}
+      <div class="row g-3 align-items-end">
+        <div class="col-6 col-md-4 col-lg-3">
+          <label for="screening-risk" class="form-label small text-muted mb-1">Риск</label>
+          <select id="screening-risk" name="risk" class="form-select rounded-4">
+            <option value="">Любой</option>
+            <option value="risk" {% if filters.risk == "risk" %}selected{% endif %}>Высокий</option>
+            <option value="borderline" {% if filters.risk == "borderline" %}selected{% endif %}>Средний / пограничный</option>
+            <option value="normal" {% if filters.risk == "normal" %}selected{% endif %}>Низкий / норма</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-4 col-lg-3">
+          <label for="screening-status" class="form-label small text-muted mb-1">Статус</label>
+          <select id="screening-status" name="status" class="form-select rounded-4">
+            <option value="">Любой</option>
+            <option value="new" {% if filters.status == "new" %}selected{% endif %}>Новый</option>
+            <option value="viewed" {% if filters.status == "viewed" %}selected{% endif %}>Просмотрено</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-auto d-flex gap-2">
+          <button class="btn btn-primary rounded-4 px-3">Применить</button>
+          <a class="btn btn-outline-primary rounded-4" href="{{ screenings_url }}{% if filters.survey %}?survey={{ filters.survey }}{% endif %}">Сбросить</a>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  {% if rows %}
+    <div class="vstack gap-3">
+      {% for row in rows %}
+        <article class="card rounded-4 border-0 shadow-sm queue-case{% if row.decision.attention %} queue-case--attention{% endif %}">
+          <div class="card-body p-3 p-md-4">
+            <div class="row g-3 align-items-start">
+              <div class="col">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                  <h2 class="h6 fw-semibold mb-0">
+                    {% if row.latest.child_profile %}{{ row.latest.child_profile.child_name }}{% elif row.latest.child %}{{ row.latest.child }}{% else %}{{ row.latest.guest_child_profile_data.child_name|default:"Ребёнок без анкеты" }}{% endif %}
+                  </h2>
+                  {% if row.decision.attention %}
+                    <span class="badge rounded-pill text-bg-danger-subtle text-danger">Есть риск</span>
+                  {% endif %}
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                  {% for result in row.results %}
+                    <a class="btn btn-sm btn-outline-primary rounded-4" href="{% url 'specialist_case_detail' result.pk %}">
+                      {{ result.survey_type.name }} · {{ result.completed_at|date:"d.m.Y" }}
+                      {% if result.survey_type.slug == "m-chat" and result.risk_level %}
+                        · {{ result.get_risk_level_display }}
+                      {% elif result.survey_type.slug == "ezhs" and result.problematic_routines_count is not None %}
+                        · рутин: {{ result.problematic_routines_count }}
+                      {% endif %}
+                      {% if result.status == "new" %}<span class="ms-1">· новый</span>{% endif %}
+                    </a>
+                  {% endfor %}
+                </div>
+              </div>
+              <div class="col-12 col-md-auto">
+                <form method="post" action="{% url 'care_claim' row.latest.pk %}">
+                  {% csrf_token %}
+                  <button class="btn btn-sm btn-outline-primary rounded-4">Взять на сопровождение</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card rounded-4 border-0 shadow-sm">
+      <div class="card-body p-4 text-muted">Нет отправленных M-CHAT или ЕЖС по выбранным условиям.</div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

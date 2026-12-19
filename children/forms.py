@@ -11,9 +11,6 @@ PARENT_AGE_MIN = 16
 PARENT_AGE_MAX = 70
 CAREGIVER_AGE_MAX = 95
 
-DEFAULT_BIRTH_WEEK = 40
-
-
 def _education_level_field(
     instance: ChildProfile, name: str, *, short_label: str
 ) -> forms.TypedChoiceField:
@@ -129,12 +126,6 @@ class ChildProfileForm(forms.ModelForm):
         self.fields["birth_date"].help_text = "Выберите дату в календаре (формат дд.мм.гггг)."
         self.fields["birth_date"].input_formats = RUSSIAN_DATE_INPUT_FORMATS
 
-        # Неделя рождения по умолчанию — 40 (типичная доношенность).
-        if self.instance.pk and self.instance.birth_week is not None:
-            self.fields["birth_week"].initial = self.instance.birth_week
-        else:
-            self.fields["birth_week"].initial = DEFAULT_BIRTH_WEEK
-
         if self.instance.pk:
             existing_gender = (self.instance.gender or "").strip().lower()
             if existing_gender in {"male", "мужской", "м", "boy", "мальчик"}:
@@ -198,7 +189,7 @@ class ChildProfileForm(forms.ModelForm):
     def clean_birth_week(self):
         val = self.cleaned_data.get("birth_week")
         if val is None:
-            return DEFAULT_BIRTH_WEEK
+            return None
         if val < 20 or val > 45:
             raise forms.ValidationError("Неделя рождения должна быть в диапазоне 20–45.")
         return val

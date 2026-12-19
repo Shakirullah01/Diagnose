@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load survey_extras %}
+{% load static survey_extras %}
 
 {% block title %}Результаты развития ребенка | {{ survey_title }}{% endblock %}
 
@@ -189,6 +189,36 @@
             <h2 class="h6 text-uppercase text-muted mb-2">Итоговое заключение</h2>
             <p class="lead fs-6 mb-4">{{ final_conclusion_text|default:session.result_text }}</p>
 
+            {% if dynamics_compare %}
+            <div class="card rounded-4 border-0 shadow-sm mb-4">
+              <div class="card-body">
+                <h3 class="h6 fw-semibold mb-2">Динамика (повторное прохождение)</h3>
+                <p class="small text-muted mb-2">
+                  Сравнение с предыдущим опросом
+                  {% if dynamics_compare.previous.completed_at %}
+                    от {{ dynamics_compare.previous.completed_at|date:"d.m.Y" }}
+                  {% endif %}
+                  для этого же ребёнка.
+                </p>
+                <div class="row g-2 small">
+                  <div class="col-md-4"><strong>D:</strong> {{ dynamics_compare.d|default:"0" }}</div>
+                </div>
+                {% if dynamics_compare.detail.worsened_categories %}
+                  <p class="small mb-0 mt-2 text-danger">
+                    Ухудшение по сферам:
+                    {{ dynamics_compare.detail.worsened_categories|join:", " }}
+                  </p>
+                {% elif dynamics_compare.d == 0 or dynamics_compare.d == 0.0 %}
+                  <p class="small mb-0 mt-2 text-success">По статусам сфер ухудшения не выявлено.</p>
+                {% endif %}
+              </div>
+            </div>
+            {% elif development_result %}
+            <div class="alert alert-light border rounded-4 small mb-4">
+              Сравнения пока нет: оно появится после повторного прохождения этой методики.
+            </div>
+            {% endif %}
+
             {% if show_risk_recommendation %}
             <div class="alert alert-danger rounded-4 border-0" role="alert">
               Рекомендуется обратиться к специалисту для дальнейшей диагностики.
@@ -359,6 +389,18 @@
               </div>
             </div>
 
+            {% if parent_llm_summary %}
+            <div class="card rounded-4 border-0 shadow-sm mb-4">
+              <div class="card-body p-4">
+                <h2 class="h6 text-uppercase text-muted mb-3">Кратко для родителей</h2>
+                <div class="mb-2">{{ parent_llm_summary|linebreaks }}</div>
+                <p class="small text-muted mb-0 mt-3">
+                  Пояснение сформировано автоматически по результатам скрининга и не является диагнозом.
+                </p>
+              </div>
+            </div>
+            {% endif %}
+
             {% if parent_explanation_block %}
             <div class="card rounded-4 border-0 shadow-sm mb-4">
               <div class="card-body p-4">
@@ -411,12 +453,12 @@
                   </button>
                 </form>
                 <p class="text-muted small mb-0">
-                  Если вы согласны, результаты будут переданы специалисту для ознакомления и возможных рекомендаций.
+                  При отправке специалист получит результат и сведения анкеты. Для очереди сохраняются неделя и условия рождения на момент отправки.
                 </p>
               {% endif %}
             {% else %}
               <div class="alert alert-success rounded-4">
-                Вы уже отправили результаты специалисту, который свяжется с вами в течение 1–3 дней.
+                Вы отправили результаты специалисту.
               </div>
             {% endif %}
           </div>
@@ -435,7 +477,7 @@
 
 {% block extra_js %}
   {% if development_result and chart_json %}
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
   <script>
     (function () {
       var cfg = {{ chart_json|safe }};

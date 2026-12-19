@@ -190,11 +190,17 @@ class SurveySession(models.Model):
     per_category_scores = models.JSONField(null=True, blank=True, verbose_name="Баллы по категориям")
     per_category_status = models.JSONField(null=True, blank=True, verbose_name="Оценка по категориям")
     result_text = models.TextField(blank=True, verbose_name="Результат")
+    parent_llm_summary = models.TextField(
+        blank=True,
+        verbose_name="Краткое пояснение для родителя (ИИ)",
+        help_text="Кэшированный текст от GigaChat; пусто — ещё не сгенерировано или отключено",
+    )
     consent_to_send = models.BooleanField(
         default=False,
         verbose_name="Отправлено специалисту",
         help_text="Показывает, дал ли родитель согласие на передачу результата специалисту",
     )
+    queue_intake = models.JSONField(default=dict, blank=True, verbose_name="Сведения анкеты на момент отправки")
 
     # Guest flow (no account required before seeing results)
     guest_birth_date = models.DateField(null=True, blank=True, verbose_name="Дата рождения (гость)")
@@ -214,6 +220,55 @@ class SurveySession(models.Model):
         choices=STATUS_CHOICES,
         default=STATUS_NEW,
         verbose_name="Статус",
+    )
+
+    # Повторное прохождение / динамика / приоритет специалиста (KID/RCDI)
+    previous_session = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="retest_sessions",
+        verbose_name="Предыдущая сессия (тот же ребёнок)",
+    )
+    dynamics_score = models.FloatField(
+        null=True,
+        blank=True,
+        verbose_name="Динамика D (0..1)",
+        help_text="0, если нет предыдущей завершённой сессии того же типа у этого ребёнка",
+    )
+    dynamics_detail = models.JSONField(
+        null=True,
+        blank=True,
+        verbose_name="Детали динамики",
+    )
+    priority_a = models.FloatField(null=True, blank=True, verbose_name="Фактор A (выраженность)")
+    priority_m = models.FloatField(null=True, blank=True, verbose_name="Фактор M (несколько сфер)")
+    priority_r = models.FloatField(null=True, blank=True, verbose_name="Фактор R (красные флаги)")
+    priority_score = models.FloatField(
+        null=True,
+        blank=True,
+        verbose_name="Приоритет P (0..100)",
+        help_text="P = 100*(0.40A + 0.30M + 0.20D + 0.10R)",
+    )
+
+    QUEUE_URGENT = "urgent"
+    QUEUE_SOON = "soon"
+    QUEUE_PLANNED = "planned"
+    QUEUE_NONE = "none"
+    QUEUE_LEVEL_CHOICES = [
+        (QUEUE_URGENT, "Срочно"),
+        (QUEUE_SOON, "Скоро"),
+        (QUEUE_PLANNED, "Планово"),
+        (QUEUE_NONE, "Вне очереди"),
+    ]
+    queue_level = models.CharField(
+        max_length=20,
+        choices=QUEUE_LEVEL_CHOICES,
+        blank=True,
+        default="",
+        db_index=True,
+        verbose_name="Уровень очереди",
     )
 
     class Meta:
@@ -357,3 +412,172 @@ class SpecialistNote(models.Model):
 
     def __str__(self) -> str:
         return f"Note for session {self.survey_session_id} by {self.specialist_id}"
+
+
+class CareCase(models.Model):
+    """One specialist takes responsibility for one identifiable child, not one survey."""
+
+    specialist = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="care_cases")
+    started_at = models.DateTimeField(auto_now_add=True)
+    review_date = models.DateField(null=True, blank=True)
+    specialist_memo = models.TextField(blank=True)
+    profile = models.OneToOneField(ChildProfile, null=True, blank=True, on_delete=models.CASCADE, related_name="care_case")
+    legacy_child = models.OneToOneField(Child, null=True, blank=True, on_delete=models.CASCADE, related_name="care_case")
+    # No reliable child identifier for a guest. Never merge families by name/email.
+    intake_session = models.OneToOneField(SurveySession, null=True, blank=True, on_delete=models.CASCADE, related_name="individual_case")
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(profile__isnull=False, legacy_child__isnull=True, intake_session__isnull=True)
+                    | models.Q(profile__isnull=True, legacy_child__isnull=False, intake_session__isnull=True)
+                    | models.Q(profile__isnull=True, legacy_child__isnull=True, intake_session__isnull=False)
+                ),
+                name="care_has_one_child_identity",
+            ),
+        ]
+
+    @property
+    def child_name(self):
+        if self.profile_id:
+            return self.profile.child_name
+        if self.legacy_child_id:
+            return str(self.legacy_child)
+        return (self.intake_session.guest_child_profile_data or {}).get("child_name") or "Ребёнок без анкеты"
+
+    @property
+    def has_parent_account(self):
+        return bool(self.profile_id or self.legacy_child_id or self.intake_session.user_id)
+
+
+class ChildQueueState(models.Model):
+    """Only specialist-entered information; calculated queue positions are never persisted."""
+
+    class Choice(models.TextChoices):
+        URGENT = "urgent", "Срочно"
+        SOON = "soon", "Скоро"
+        PLANNED = "planned", "Планово"
+        REVIEW = "review", "Требует решения"
+        SPEECH = "speech", "К специалисту по развитию речи"
+        OUTSIDE = "outside", "Вне активной очереди"
+
+    FACT_LABELS = {
+        "birth_diagnosis": "Диагноз с рождения",
+        "birth_consequences": "Последствия осложнений при родах для ребёнка",
+        "skill_loss": "Утрата ранее приобретённых навыков",
+    }
+
+    profile = models.OneToOneField(ChildProfile, null=True, blank=True, on_delete=models.CASCADE, related_name="queue_state")
+    legacy_child = models.OneToOneField(Child, null=True, blank=True, on_delete=models.CASCADE, related_name="queue_state")
+    intake_session = models.OneToOneField(SurveySession, null=True, blank=True, on_delete=models.CASCADE, related_name="individual_queue_state")
+    manual_choice = models.CharField(max_length=12, choices=Choice.choices, default="", blank=True)
+    manual_reason = models.CharField(max_length=1000, blank=True)
+    birth_diagnosis = models.BooleanField(null=True, blank=True)
+    birth_consequences = models.BooleanField(null=True, blank=True)
+    skill_loss = models.BooleanField(null=True, blank=True)
+    external_services = models.BooleanField(default=False)
+    external_reason = models.CharField(max_length=1000, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(profile__isnull=False, legacy_child__isnull=True, intake_session__isnull=True)
+                    | models.Q(profile__isnull=True, legacy_child__isnull=False, intake_session__isnull=True)
+                    | models.Q(profile__isnull=True, legacy_child__isnull=True, intake_session__isnull=False)
+                ), name="queue_has_one_child_identity",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(manual_choice="", manual_reason="")
+                    | (models.Q(manual_choice__in=["urgent", "soon", "planned", "review", "speech", "outside"])
+                       & ~models.Q(manual_reason=""))
+                ), name="queue_valid_manual_choice",
+            ),
+            models.CheckConstraint(
+                condition=(models.Q(external_services=False, external_reason="")
+                           | (models.Q(external_services=True) & ~models.Q(external_reason=""))),
+                name="queue_valid_external_reason",
+            ),
+        ]
+
+    @property
+    def facts(self):
+        return {key: getattr(self, key) for key in self.FACT_LABELS}
+
+    @property
+    def history(self):
+        # Loaded only on the specialist card; the dashboard never needs this log.
+        return self.events.select_related("author")
+
+
+class QueueStateEvent(models.Model):
+    class Action(models.TextChoices):
+        MANUAL = "manual", "Ручное решение"
+        RESET = "reset", "Возврат к автоматическому расчёту"
+        FACT = "fact", "Уточнение сведений"
+        EXTERNAL_ON = "external_on", "Начаты услуги в другой организации"
+        EXTERNAL_OFF = "external_off", "Снята отметка о внешних услугах"
+
+    state = models.ForeignKey(ChildQueueState, on_delete=models.CASCADE, related_name="events")
+    session = models.ForeignKey(SurveySession, null=True, on_delete=models.SET_NULL, related_name="+")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    action = models.CharField(max_length=12, choices=Action.choices)
+    reason = models.CharField(max_length=1000)
+    # Changes are restricted to queue fields. Never copy a family's full intake into the log.
+    before = models.JSONField()
+    after = models.JSONField()
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    @property
+    def detail(self):
+        if self.action in (self.Action.MANUAL, self.Action.RESET):
+            labels = {"": "Автоматически", **dict(ChildQueueState.Choice.choices)}
+            return f"{labels[self.before['manual_choice']]} → {labels[self.after['manual_choice']]}"
+        if self.action == self.Action.FACT:
+            key = next(iter(self.after))
+            labels = {None: "неизвестно", False: "нет", True: "да"}
+            return f"{ChildQueueState.FACT_LABELS[key]}: {labels[self.before[key]]} → {labels[self.after[key]]}"
+        return ""
+
+
+class ExerciseAssignment(models.Model):
+    case = models.ForeignKey(CareCase, on_delete=models.CASCADE, related_name="assignments")
+    submission_key = models.UUIDField()
+    title = models.CharField(max_length=150)
+    development_area = models.CharField(max_length=100, blank=True)
+    goal = models.CharField(max_length=250)
+    instructions = models.TextField()
+    duration_minutes = models.PositiveSmallIntegerField(null=True, blank=True)
+    materials = models.TextField(blank=True)
+    observation = models.TextField(blank=True)
+    easier_version = models.TextField(blank=True)
+    resource_url = models.URLField(blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["case", "submission_key"], name="one_exercise_submission"),
+        ]
+
+
+class ExerciseDay(models.Model):
+    class Status(models.TextChoices):
+        PLANNED = "planned", "Запланировано"
+        DONE = "done", "Выполнено"
+        SKIPPED = "skipped", "Пропустили"
+
+    assignment = models.ForeignKey(ExerciseAssignment, on_delete=models.CASCADE, related_name="days")
+    date = models.DateField(db_index=True)
+    instructions_override = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PLANNED)
+    parent_note = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["date", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["assignment", "date"], name="one_exercise_per_assignment_date"),
+        ]

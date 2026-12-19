@@ -132,11 +132,14 @@ def build_reminder_cards_for_dashboard(parent):
     for r in rows:
         urgency = reminder_urgency(r.next_survey_date, today)
         base = reverse("survey_start", args=[r.survey_type.slug])
+        repeat_url = f"{base}?child_profile={r.child_profile_id}"
+        if r.last_session_id:
+            repeat_url += f"&retest_of={r.last_session_id}"
         cards.append(
             {
                 "reminder": r,
                 "urgency": urgency,
-                "repeat_url": f"{base}?child_profile={r.child_profile_id}",
+                "repeat_url": repeat_url,
             }
         )
 

@@ -1,0 +1,143 @@
+{% url 'specialist_queue_change' session.pk as queue_url %}
+<section class="card rounded-4 border-0 shadow-sm mb-4" aria-labelledby="queue-controls-title">
+  <div class="card-body p-3 p-md-4">
+    <h2 class="h5 fw-semibold mb-2" id="queue-controls-title">Очередь этого ребёнка</h2>
+    <p class="text-muted small mb-3">Здесь можно поправить, куда система поставила ребёнка, и зачем.</p>
+
+    <div class="rounded-4 p-3 mb-3" style="background: var(--soft-blue-weak);">
+      {% if queue_state.external_services %}
+        <div class="fw-semibold mb-1">Уже получает помощь снаружи</div>
+        <div class="small mb-0">{{ queue_state.external_reason }}</div>
+      {% elif queue_state.manual_choice %}
+        <div class="fw-semibold mb-1">Ваше решение: {{ queue_state.get_manual_choice_display }}</div>
+        <div class="small mb-0">{{ queue_state.manual_reason }}</div>
+      {% else %}
+        <div class="fw-semibold mb-1">Сейчас решает система</div>
+        <div class="small mb-0">По опросам и анкете. Если нужно — поправьте ниже.</div>
+      {% endif %}
+      {% if care_case and not queue_state.external_services %}
+        <div class="small text-muted mt-2 mb-0">Ребёнок уже на сопровождении в Diagnose.</div>
+      {% endif %}
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      {% if queue_state %}
+        <span class="badge rounded-pill text-bg-light border">Диагноз с рождения: {{ queue_state.birth_diagnosis|yesno:"да,нет,неизвестно" }}</span>
+        <span class="badge rounded-pill text-bg-light border">Осложнения при родах: {{ queue_state.birth_consequences|yesno:"да,нет,неизвестно" }}</span>
+        <span class="badge rounded-pill text-bg-light border">Утрата навыков: {{ queue_state.skill_loss|yesno:"да,нет,неизвестно" }}</span>
+      {% else %}
+        <span class="badge rounded-pill text-bg-light border">Диагноз с рождения: неизвестно</span>
+        <span class="badge rounded-pill text-bg-light border">Осложнения при родах: неизвестно</span>
+        <span class="badge rounded-pill text-bg-light border">Утрата навыков: неизвестно</span>
+      {% endif %}
+    </div>
+
+    {% if not care_case or care_case.specialist_id == user.pk %}
+      <details class="queue-action mb-2">
+        <summary class="fw-semibold">1. Поставить вручную</summary>
+        <p class="small text-muted mt-2 mb-3">Перенести ребёнка в другой список, если система ошиблась или вы уже разобрали случай.</p>
+        <form method="post" action="{{ queue_url }}" class="vstack gap-3">
+          {% csrf_token %}
+          <div>
+            <label class="form-label small text-muted" for="queue-choice">Куда поставить</label>
+            <select id="queue-choice" name="choice" class="form-select rounded-4" required>
+              <option value="">Выберите</option>
+              <option value="urgent">Срочно</option>
+              <option value="soon">Скоро</option>
+              <option value="planned">Планово</option>
+              <option value="review">Требует решения</option>
+              <option value="speech">К логопеду / речи</option>
+              <option value="outside">Не в активной очереди</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label small text-muted" for="queue-manual-reason">Почему</label>
+            <input id="queue-manual-reason" name="reason" class="form-control rounded-4" maxlength="1000" required>
+          </div>
+          <button name="action" value="manual" class="btn btn-primary rounded-4 align-self-start">Сохранить</button>
+        </form>
+        {% if queue_state.manual_choice %}
+          <form method="post" action="{{ queue_url }}" class="vstack gap-3 mt-3 pt-3 border-top">
+            {% csrf_token %}
+            <div>
+              <label class="form-label small text-muted" for="queue-reset-reason">Вернуть расчёт системы. Почему?</label>
+              <input id="queue-reset-reason" name="reason" class="form-control rounded-4" maxlength="1000" required>
+            </div>
+            <button name="action" value="reset" class="btn btn-outline-primary rounded-4 align-self-start">Сбросить ручное решение</button>
+          </form>
+        {% endif %}
+      </details>
+
+      <details class="queue-action mb-2">
+        <summary class="fw-semibold">2. Уточнить важные факты</summary>
+        <p class="small text-muted mt-2 mb-3">Да / нет / неизвестно по диагнозу, родам и утрате навыков. Это может изменить внимание системы.</p>
+        <form method="post" action="{{ queue_url }}" class="vstack gap-3">
+          {% csrf_token %}
+          <div>
+            <label class="form-label small text-muted" for="queue-fact">Что уточняем</label>
+            <select id="queue-fact" name="fact" class="form-select rounded-4" required>
+              <option value="">Выберите</option>
+              <option value="birth_diagnosis">Диагноз с рождения</option>
+              <option value="birth_consequences">Последствия осложнений при родах</option>
+              <option value="skill_loss">Утрата навыков</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label small text-muted" for="queue-fact-value">Ответ</label>
+            <select id="queue-fact-value" name="value" class="form-select rounded-4" required>
+              <option value="">Выберите</option>
+              <option value="yes">Да</option>
+              <option value="no">Нет</option>
+              <option value="unknown">Неизвестно</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label small text-muted" for="queue-fact-reason">Откуда известно</label>
+            <input id="queue-fact-reason" name="reason" class="form-control rounded-4" maxlength="1000" required>
+          </div>
+          <button name="action" value="fact" class="btn btn-outline-primary rounded-4 align-self-start">Сохранить</button>
+        </form>
+      </details>
+
+      {% if not care_case %}
+        <details class="queue-action mb-2">
+          <summary class="fw-semibold">3. Помощь уже в другой организации</summary>
+          <p class="small text-muted mt-2 mb-3">Если ребёнок уже получает услуги снаружи — уберите из активной очереди. Календарь Diagnose не создаётся.</p>
+          <form method="post" action="{{ queue_url }}" class="vstack gap-3">
+            {% csrf_token %}
+            <div>
+              <label class="form-label small text-muted" for="queue-external-reason">Кратко: где / что</label>
+              <input id="queue-external-reason" name="reason" class="form-control rounded-4" maxlength="1000" required>
+            </div>
+            {% if queue_state.external_services %}
+              <button name="action" value="external_off" class="btn btn-outline-secondary rounded-4 align-self-start">Снять эту отметку</button>
+            {% else %}
+              <button name="action" value="external_on" class="btn btn-outline-primary rounded-4 align-self-start">Подтвердить</button>
+            {% endif %}
+          </form>
+        </details>
+      {% endif %}
+    {% else %}
+      <p class="small text-muted mb-2">Менять может только специалист, который ведёт этого ребёнка.</p>
+    {% endif %}
+
+    <details class="queue-action">
+      <summary class="fw-semibold">История</summary>
+      <ul class="small mt-3 mb-0 ps-3">
+        {% if queue_state %}
+          {% for event in queue_state.history %}
+            <li class="mb-2">
+              {{ event.created_at|date:"d.m.Y H:i" }} · {{ event.author }} · {{ event.get_action_display }}{% if event.session_id %} · опрос #{{ event.session_id }}{% endif %}.
+              {% if event.detail %}{{ event.detail }}.{% endif %}
+              {{ event.reason }}
+            </li>
+          {% empty %}
+            <li>Пока ничего не меняли вручную.</li>
+          {% endfor %}
+        {% else %}
+          <li>Пока ничего не меняли вручную.</li>
+        {% endif %}
+      </ul>
+    </details>
+  </div>
+</section>

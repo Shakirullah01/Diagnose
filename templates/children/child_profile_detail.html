@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% load survey_extras %}
+
+{% block title %}{{ profile.child_name }} — история и динамика{% endblock %}
+
+{% block content %}
+  <div class="container">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2 mb-4">
+      <div>
+        <a href="{% url 'parent_dashboard' %}" class="small text-decoration-none">&larr; Мои дети</a>
+        <h1 class="h3 fw-semibold mb-1 mt-1">{{ profile.child_name }}</h1>
+        <p class="text-muted small mb-0">
+          Дата рождения: {{ profile.birth_date|date:"d.m.Y" }}
+          {% if age_months is not None %}
+            · Возраст: {{ age_months|format_months }}
+          {% endif %}
+        </p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'child_profile_edit' profile.pk %}" class="btn btn-outline-secondary rounded-4">Редактировать анкету</a>
+      </div>
+    </div>
+
+    {% if care_case %}
+    <section class="card card-body rounded-4 border-0 shadow-sm mb-4">
+      <h2 class="h5">Занятия дома</h2>
+      <p class="mb-1">Ваш специалист: <strong>{{ care_case.specialist.get_full_name|default:care_case.specialist.email }}</strong>.</p>
+      {% if next_day %}<p>Ближайшее занятие: {{ next_day.date|date:"d E" }} · {{ next_day.assignment.title }}</p>
+      {% else %}<p>Пока нет предстоящих занятий. Назначения специалиста появятся в календаре.</p>{% endif %}
+      <div><a class="btn btn-primary rounded-4" href="{% url 'parent_calendar' care_case.pk %}{% if next_day %}?week={{ next_day.date|date:'Y-m-d' }}{% endif %}">Открыть календарь занятий</a></div>
+    </section>
+    {% endif %}
+    <div class="card rounded-4 border-0 shadow-sm mb-4">
+      <div class="card-body">
+        <h2 class="h5 fw-semibold mb-3">Пройти / повторить опрос</h2>
+        <p class="text-muted small mb-3">
+          Повторное прохождение привязано к этому ребёнку. Для KID и RCDI система сравнит результат
+          с предыдущим опросом и рассчитает динамику (D).
+        </p>
+        {% if retest_actions %}
+          <div class="d-flex flex-wrap gap-2">
+            {% for action in retest_actions %}
+              <a href="{{ action.url }}" class="btn btn-sm {% if action.is_retest %}btn-primary{% else %}btn-outline-primary{% endif %} rounded-4">
+                {% if action.is_retest %}
+                  Повторить {{ action.label }}
+                  {% if action.last.completed_at %}
+                    <span class="opacity-75">(было {{ action.last.completed_at|date:"d.m.Y" }})</span>
+                  {% endif %}
+                {% else %}
+                  Пройти {{ action.label }}
+                {% endif %}
+              </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted small mb-0">Нет доступных опросов для текущего возраста ребёнка.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card rounded-4 border-0 shadow-sm">
+      <div class="card-body">
+        <h2 class="h5 fw-semibold mb-3">История этого ребёнка</h2>
+        {% if history_rows %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th>Опрос</th>
+                  <th>Дата</th>
+                  <th>Статус</th>
+                  <th>Динамика D</th>
+                  <th>Результат</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in history_rows %}
+                <tr>
+                  <td>{{ row.session.survey_type.name }}</td>
+                  <td>
+                    {% if row.session.completed_at %}
+                      {{ row.session.completed_at|date:"d.m.Y H:i" }}
+                    {% else %}
+                      —
+                    {% endif %}
+                  </td>
+                  <td>{{ row.progress_status }}</td>
+                  <td>
+                    {% if row.session.previous_session_id and row.session.dynamics_score is not None %}
+                      {{ row.session.dynamics_score }}
+                      {% if row.session.previous_session_id %}
+                        <span class="text-muted small d-block">vs #{{ row.session.previous_session_id }}</span>
+                      {% endif %}
+                    {% else %}
+                      —
+                    {% endif %}
+                  </td>
+                  <td class="small">{{ row.session.result_text|default:"—"|truncatechars:70 }}</td>
+                  <td class="text-nowrap">
+                    {% if row.session.completed_at %}
+                      <a class="btn btn-sm btn-outline-primary rounded-4" href="{% url 'survey_result' row.session.survey_type.slug row.session.id %}">Результат</a>
+                      {% if row.retest_url %}
+                        <a class="btn btn-sm btn-outline-secondary rounded-4" href="{{ row.retest_url }}">Повторить</a>
+                      {% endif %}
+                    {% else %}
+                      <a class="btn btn-sm btn-outline-primary rounded-4" href="{% url 'survey_page' row.session.survey_type.slug %}?session_id={{ row.session.id }}">Продолжить</a>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted small mb-0">Пока нет опросов для этого ребёнка.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

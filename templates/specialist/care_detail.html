@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}{{ case.child_name }} — план сопровождения{% endblock %}
+
+{% block content %}
+<div class="container specialist-queue pb-4">
+  <div class="mb-3">
+    <a class="btn btn-sm btn-outline-primary rounded-4" href="{% url 'care_active' %}">← К списку</a>
+  </div>
+
+  <header class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-semibold mb-1">{{ case.child_name }}</h1>
+      <p class="text-muted small mb-0">План сопровождения · с {{ case.started_at|date:"d.m.Y" }}</p>
+    </div>
+  </header>
+
+  <section class="card rounded-4 border-0 shadow-sm mb-4">
+    <div class="card-body p-3 p-md-4">
+      <h2 class="h5 fw-semibold mb-3">Результаты семьи</h2>
+      {% if results %}
+        <div class="d-flex flex-wrap gap-2">
+          {% for result in results %}
+            <a class="btn btn-sm btn-outline-primary rounded-4" href="{% url 'specialist_case_detail' result.pk %}">
+              {{ result.survey_type.name }} · {{ result.completed_at|date:"d.m.Y" }}
+              {% if result.status == "new" %}<span class="ms-1">· новый</span>{% endif %}
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">Пока нет отправленных результатов.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if case.has_parent_account %}
+    <details class="card rounded-4 border-0 shadow-sm mb-4" id="assign" {% if assignment_form.errors %}open{% endif %}>
+      <summary class="card-body p-3 p-md-4 h5 fw-semibold text-primary mb-0">Назначить занятие</summary>
+      <div class="card-body pt-0 px-3 px-md-4 pb-3 pb-md-4">
+        <p class="small text-muted mb-3">Это увидит родитель. Укажите название, цель, инструкцию и дату.</p>
+        <form method="post" action="#assign">
+          {% csrf_token %}<input type="hidden" name="action" value="assign">
+          {{ assignment_form.submission_key }}{{ assignment_form.submission_key.errors }}{{ assignment_form.non_field_errors }}
+          <div class="row g-3">
+            {% for field in assignment_form.visible_fields %}
+              <div class="{% if field.name == 'instructions' or field.name == 'weekdays' %}col-12{% else %}col-md-6{% endif %}">
+                {% if field.name == 'weekdays' %}
+                  <fieldset>
+                    <legend class="form-label small text-muted">{{ field.label }}</legend>
+                    {% for option in field %}<label class="me-3">{{ option.tag }} {{ option.choice_label }}</label>{% endfor %}
+                  </fieldset>
+                {% else %}
+                  <label class="form-label small text-muted" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                  {{ field }}
+                {% endif %}
+                {% if field.name == 'until' %}<div class="form-text">Для одного занятия оставьте пустым.</div>{% endif %}
+                {% if field.errors %}<div class="text-danger small" role="alert">{{ field.errors }}</div>{% endif %}
+              </div>
+            {% endfor %}
+          </div>
+          <button class="btn btn-primary rounded-4 mt-3">Назначить</button>
+        </form>
+      </div>
+    </details>
+    {% include "includes/exercise_calendar.html" %}
+  {% else %}
+    <div class="queue-attention mb-4">
+      Семья без личного кабинета — онлайн-календарь недоступен. Контакты смотрите в результате опроса.
+    </div>
+  {% endif %}
+
+  <details class="card rounded-4 border-0 shadow-sm mb-3" {% if review_form.errors %}open{% endif %}>
+    <summary class="card-body p-3 p-md-4 fw-semibold mb-0">
+      Заметка для себя
+      {% if case.review_date %}<span class="text-muted fw-normal"> · просмотр {{ case.review_date|date:"d.m.Y" }}</span>{% endif %}
+    </summary>
+    <div class="card-body pt-0 px-3 px-md-4 pb-3 pb-md-4">
+      <form method="post">
+        {% csrf_token %}<input type="hidden" name="action" value="review">
+        {{ review_form.as_p }}
+        <p class="form-text">Родитель это не увидит.</p>
+        <button class="btn btn-outline-primary rounded-4">Сохранить</button>
+      </form>
+    </div>
+  </details>
+</div>
+{% endblock %}

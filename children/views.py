@@ -1,12 +1,14 @@
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 
 from config.date_parse import format_user_date, parse_user_date
 
 from .forms import ChildProfileForm
 from .models import ChildProfile
-from surveys.models import SurveySession
+from surveys.care import parent_cases
+from surveys.models import ExerciseDay, SurveySession
 from surveys.reminders import build_reminder_cards_for_dashboard
 
 
@@ -26,7 +28,7 @@ def parent_dashboard(request):
     redirect_response = _parent_only(request)
     if redirect_response:
         return redirect_response
-    profiles = ChildProfile.objects.filter(parent=request.user).order_by("-created_at")
+    profiles = ChildProfile.objects.filter(parent=request.user).select_related("care_case").order_by("-created_at")
     profile_cards = []
     for p in profiles:
         age = p.age_months()
@@ -83,6 +85,7 @@ def parent_dashboard(request):
         {
             "profiles": profiles,
             "profile_cards": profile_cards,
+            "other_care_cases": parent_cases(request.user).filter(profile__isnull=True),
             "history_rows": history_rows,
             "history_filter_child": filter_child,
             "history_filter_survey": filter_survey,
@@ -108,6 +111,101 @@ def child_profile_create(request):
     else:
         form = ChildProfileForm()
     return render(request, "children/child_profile_form.html", {"form": form, "title": "Анкета ребёнка"})
+
+
+@login_required
+def child_profile_detail(request, pk: int):
+    """Карточка ребёнка: история опросов, динамика, повторное прохождение."""
+    redirect_response = _parent_only(request)
+    if redirect_response:
+        return redirect_response
+    profile = get_object_or_404(ChildProfile.objects.select_related("care_case__specialist"), pk=pk, parent=request.user)
+    care_case = getattr(profile, "care_case", None)
+    next_day = (ExerciseDay.objects.filter(assignment__case=care_case, date__gte=timezone.localdate(),
+                                           status=ExerciseDay.Status.PLANNED).select_related("assignment").first()
+                if care_case else None)
+    age = profile.age_months()
+    age_f = profile.age_months_float()
+
+    sessions = list(
+        SurveySession.objects.filter(child_profile=profile)
+        .select_related("survey_type", "previous_session")
+        .order_by("-started_at")
+    )
+
+    history_rows = []
+    last_completed_by_slug: dict[str, SurveySession] = {}
+    for s in sessions:
+        if s.completed_at is None:
+            progress_status = "черновик"
+        elif s.consent_to_send and s.status == SurveySession.STATUS_VIEWED:
+            progress_status = "просмотрен специалистом"
+        elif s.consent_to_send:
+            progress_status = "отправлен специалисту"
+        else:
+            progress_status = "завершен"
+        slug = s.survey_type.slug if s.survey_type_id else ""
+        if s.completed_at and slug and slug not in last_completed_by_slug:
+            last_completed_by_slug[slug] = s
+        history_rows.append(
+            {
+                "session": s,
+                "progress_status": progress_status,
+                "retest_url": (
+                    f"{reverse('survey_start', args=[slug])}?child_profile={profile.pk}&retest_of={s.pk}"
+                    if s.completed_at and slug
+                    else ""
+                ),
+            }
+        )
+
+    def _allowed(slug: str) -> bool:
+        if age is None:
+            return False
+        ranges = {
+            "kdi": (2, 16),
+            "rcdi": (14, 42),
+            "m-chat": (16, 30),
+            "ezhs": (0, 36),
+        }
+        lo, hi = ranges[slug]
+        return lo <= age <= hi
+
+    retest_actions = []
+    for slug, label in (("kdi", "KID"), ("rcdi", "RCDI"), ("m-chat", "M-CHAT"), ("ezhs", "ЕЖС")):
+        if not _allowed(slug):
+            continue
+        last = last_completed_by_slug.get(slug)
+        url = f"{reverse('survey_start', args=[slug])}?child_profile={profile.pk}"
+        if last:
+            url += f"&retest_of={last.pk}"
+        retest_actions.append(
+            {
+                "slug": slug,
+                "label": label,
+                "url": url,
+                "is_retest": last is not None,
+                "last": last,
+            }
+        )
+
+    return render(
+        request,
+        "children/child_profile_detail.html",
+        {
+            "profile": profile,
+            "age_months": age,
+            "age_months_float": age_f,
+            "care_case": care_case,
+            "next_day": next_day,
+            "history_rows": history_rows,
+            "retest_actions": retest_actions,
+            "show_kdi": _allowed("kdi"),
+            "show_rcdi": _allowed("rcdi"),
+            "show_mchat": _allowed("m-chat"),
+            "show_ezhs": _allowed("ezhs"),
+        },
+    )
 
 
 @login_required

@@ -5,3 +5,4 @@ gunicorn>=23,<24
 whitenoise>=6.8,<7
 reportlab>=4.2,<5
 xhtml2pdf>=0.2.16,<0.3
+python-dotenv>=1.0,<2

@@ -27,8 +27,15 @@
               </div>
             {% endif %}
 
-            <form method="post" class="mt-4" action="{% if child_profile %}?child_profile={{ child_profile.pk }}{% endif %}">
+            <form method="post" class="mt-4" action="{% if child_profile %}?child_profile={{ child_profile.pk }}{% if retest_of %}&amp;retest_of={{ retest_of.pk }}{% endif %}{% endif %}">
               {% csrf_token %}
+              {% if retest_of %}
+                <input type="hidden" name="retest_of" value="{{ retest_of.pk }}">
+                <div class="alert alert-info rounded-4 border-0 small mb-3">
+                  Повторное прохождение для <strong>{{ child_profile.child_name }}</strong>.
+                  Результат будет сравнён с опросом от {{ retest_of.completed_at|date:"d.m.Y" }} (динамика D).
+                </div>
+              {% endif %}
               {% if child_profile %}
                 <p class="text-muted small mb-3">Ребёнок: <strong>{{ child_profile.child_name }}</strong>, дата рождения {{ child_profile.birth_date|date:"d.m.Y" }}.</p>
               {% endif %}

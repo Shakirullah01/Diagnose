@@ -1,0 +1,115 @@
+{# Reusable KID/RCDI result panel with cards + charts (parent & specialist). #}
+{# Required: panel_id, panel_title, result_rows, chart_json, radar_chart_json, final_conclusion_text #}
+{# Optional: completed_at, age_months, badge_text, dynamics_note #}
+{% load survey_extras %}
+
+<div class="card rounded-4 border-0 shadow-sm mb-4" id="panel-{{ panel_id }}">
+  <div class="card-body p-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start gap-2 mb-3">
+      <div>
+        <h2 class="h5 fw-semibold mb-1">{{ panel_title }}</h2>
+        <div class="text-muted small">
+          {% if completed_at %}
+            Дата прохождения: <strong>{{ completed_at|date:"d.m.Y H:i" }}</strong>
+          {% endif %}
+          {% if age_months is not None %}
+            · Возраст на момент опроса: {{ age_months|format_months }}
+          {% endif %}
+        </div>
+      </div>
+      {% if badge_text %}
+        <span class="badge text-bg-primary rounded-pill">{{ badge_text }}</span>
+      {% endif %}
+    </div>
+
+    {% if dynamics_note %}
+      <div class="alert alert-light border rounded-4 small mb-3">{{ dynamics_note }}</div>
+    {% endif %}
+
+    {% if result_rows %}
+      <h3 class="h6 text-uppercase text-muted mb-3">Области развития</h3>
+      <div class="row g-3 mb-4">
+        {% for row in result_rows %}
+        <div class="col-12 col-md-6 col-lg-4">
+          <div class="card h-100 rounded-4 border-0 shadow-sm status-card status-{{ row.status_class }}">
+            <div class="card-body">
+              <h4 class="h6 fw-semibold mb-2">{{ row.label }}</h4>
+              <div class="small mb-1"><span class="text-muted">Балл:</span> <strong>{{ row.score }}</strong></div>
+              <div class="small mb-1"><span class="text-muted">Норма:</span> <strong>{{ row.normal_display }}</strong></div>
+              <div class="small mb-2">
+                <span class="text-muted">Статус:</span>
+                {% if row.status == "норма" %}
+                  <span class="badge rounded-pill text-bg-success">норма</span>
+                {% elif row.status == "пограничное состояние" %}
+                  <span class="badge rounded-pill text-bg-warning text-dark">пограничное</span>
+                {% elif row.status == "зона риска" %}
+                  <span class="badge rounded-pill text-bg-danger">риск</span>
+                {% else %}
+                  <span class="badge rounded-pill text-bg-secondary">—</span>
+                {% endif %}
+              </div>
+              <p class="small text-muted mb-0">{{ row.explanation }}</p>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <details class="mb-4">
+        <summary class="fw-semibold">Показать таблицу категорий</summary>
+        <div class="table-responsive mt-2">
+          <table class="table table-bordered align-middle rounded-3 overflow-hidden">
+            <thead class="table-light">
+              <tr>
+                <th>Область</th>
+                <th class="text-end">Балл</th>
+                <th class="text-end">Норма</th>
+                <th>Оценка</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in result_rows %}
+              <tr>
+                <td>{{ row.label }}</td>
+                <td class="text-end">{{ row.score }}</td>
+                <td class="text-end">{{ row.normal_display }}</td>
+                <td>
+                  {% if row.status == "норма" %}
+                    <span class="badge rounded-pill text-bg-success">норма</span>
+                  {% elif row.status == "пограничное состояние" %}
+                    <span class="badge rounded-pill text-bg-warning text-dark">пограничное</span>
+                  {% elif row.status == "зона риска" %}
+                    <span class="badge rounded-pill text-bg-danger">зона риска</span>
+                  {% else %}
+                    <span class="badge rounded-pill text-bg-secondary">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      {% if radar_chart_json and radar_chart_json != "null" %}
+      <div class="card rounded-4 border-0 bg-light mb-4">
+        <div class="card-body p-3">
+          <h3 class="h6 text-uppercase text-muted mb-3">Радарный профиль</h3>
+          <div style="min-height: 320px;">
+            <canvas id="{{ panel_id }}RadarChart" aria-label="Профиль развития"></canvas>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if chart_json and chart_json != "null" %}
+      <div class="mb-3" style="max-height: 360px; min-height: 280px;">
+        <canvas id="{{ panel_id }}BarChart" aria-label="График баллов по областям"></canvas>
+      </div>
+      {% endif %}
+    {% endif %}
+
+    <h3 class="h6 text-uppercase text-muted mb-2">Итоговое заключение</h3>
+    <p class="mb-0">{{ final_conclusion_text|default:"—" }}</p>
+  </div>
+</div>

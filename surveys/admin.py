@@ -56,18 +56,26 @@ class SurveySessionAdmin(admin.ModelAdmin):
         "started_at",
         "completed_at",
         "total_score",
+        "dynamics_score",
         "risk_level",
         "status",
         "consent_to_send",
     )
-    list_filter = ("survey_type", "consent_to_send", "status", "risk_level", "completed_at")
+    list_filter = (
+        "survey_type",
+        "consent_to_send",
+        "status",
+        "risk_level",
+        "completed_at",
+    )
     search_fields = (
         "child__first_name",
         "child__last_name",
         "child_profile__child_name",
         "user__email",
     )
-    readonly_fields = ("started_at",)
+    readonly_fields = ("started_at", "queue_intake")
+    exclude = ("queue_level", "priority_score", "priority_a", "priority_m", "priority_r")
 
     @admin.display(description="Ребёнок")
     def child_display(self, obj):

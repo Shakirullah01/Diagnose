@@ -56,6 +56,12 @@
       </div>
     </div>
 
+    {% if other_care_cases %}
+      <div class="card card-body rounded-4 mb-3">
+        <h2 class="h5">Календари занятий</h2>
+        {% for case in other_care_cases %}<a href="{% url 'parent_calendar' case.pk %}">{{ case.child_name }} — открыть календарь</a>{% endfor %}
+      </div>
+    {% endif %}
     {% if profile_cards %}
       <div class="row g-4">
         {% for item in profile_cards %}
@@ -63,7 +69,9 @@
           <div class="col-12 col-md-6 col-lg-4">
             <div class="card rounded-4 border-0 shadow-sm h-100">
               <div class="card-body">
-                <h2 class="h5 fw-semibold mb-1">{{ profile.child_name }}</h2>
+                <h2 class="h5 fw-semibold mb-1">
+                  <a href="{% url 'child_profile_detail' profile.pk %}" class="text-decoration-none text-body">{{ profile.child_name }}</a>
+                </h2>
                 <p class="text-muted small mb-3">
                   Дата рождения: {{ profile.birth_date|date:"d.m.Y" }}
                   {% if item.age_months is not None %}
@@ -84,7 +92,11 @@
                     <a href="{% url 'survey_start' 'ezhs' %}?child_profile={{ profile.pk }}" class="btn btn-sm btn-outline-primary rounded-4">Пройти тест ЕЖС</a>
                   {% endif %}
                 </div>
-                <a href="{% url 'child_profile_edit' profile.pk %}" class="btn btn-sm btn-outline-secondary rounded-4">Редактировать анкету</a>
+                <div class="d-flex flex-wrap gap-2">
+                  <a href="{% url 'child_profile_detail' profile.pk %}" class="btn btn-sm btn-primary rounded-4">История и динамика</a>
+                  {% if profile.care_case %}<a href="{% url 'parent_calendar' profile.care_case.pk %}" class="btn btn-sm btn-outline-primary rounded-4">Календарь занятий</a>{% endif %}
+                  <a href="{% url 'child_profile_edit' profile.pk %}" class="btn btn-sm btn-outline-secondary rounded-4">Редактировать анкету</a>
+                </div>
               </div>
             </div>
           </div>
@@ -150,6 +162,7 @@
                   <th>Опрос</th>
                   <th>Дата</th>
                   <th>Статус</th>
+                  <th>Динамика</th>
                   <th>Результат</th>
                   <th></th>
                 </tr>
@@ -157,10 +170,23 @@
               <tbody>
                 {% for row in history_rows %}
                 <tr>
-                  <td>{{ row.session.child_profile.child_name|default:"—" }}</td>
+                  <td>
+                    {% if row.session.child_profile_id %}
+                      <a href="{% url 'child_profile_detail' row.session.child_profile_id %}" class="text-decoration-none">{{ row.session.child_profile.child_name }}</a>
+                    {% else %}
+                      —
+                    {% endif %}
+                  </td>
                   <td>{{ row.session.survey_type.name }}</td>
                   <td>{% if row.session.completed_at %}{{ row.session.completed_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
                   <td>{{ row.progress_status }}</td>
+                  <td class="small">
+                    {% if row.session.previous_session_id and row.session.dynamics_score is not None %}
+                      D={{ row.session.dynamics_score }}
+                    {% else %}
+                      —
+                    {% endif %}
+                  </td>
                   <td>{% if row.session.completed_at %}{{ row.session.result_text|default:"—"|truncatechars:80 }}{% else %}Черновик не завершён{% endif %}</td>
                   <td>
                     {% if row.session.completed_at %}

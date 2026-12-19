@@ -122,3 +122,201 @@
   font-size: 1.05rem;
   opacity: .9;
 }
+
+/* Specialist queue */
+.queue-tabs{
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.queue-tab{
+  display: inline-flex;
+  align-items: center;
+  padding: .45rem .9rem;
+  border-radius: 999px;
+  border: 1px solid rgba(47,111,237,.18);
+  background: #fff;
+  color: #334155;
+  text-decoration: none;
+  font-size: .9rem;
+  font-weight: 600;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.queue-tab:hover{
+  background: var(--soft-blue-weak);
+  border-color: rgba(47,111,237,.35);
+  color: var(--soft-blue);
+}
+
+.queue-tab.is-active{
+  background: var(--soft-blue);
+  border-color: var(--soft-blue);
+  color: #fff;
+}
+
+.queue-attention{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem;
+  padding: .75rem 1rem;
+  border-radius: 1rem;
+  background: rgba(245, 158, 11, .12);
+  border: 1px solid rgba(245, 158, 11, .28);
+  color: #92400e;
+  font-size: .925rem;
+  font-weight: 600;
+}
+
+.queue-attention a{
+  color: inherit;
+  font-weight: 700;
+}
+
+.queue-case--attention{
+  box-shadow: 0 0 0 1px rgba(220, 53, 69, .18), 0 .25rem 1rem rgba(0,0,0,.04);
+}
+
+.queue-place{
+  min-width: 2.5rem;
+  height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 1rem;
+  background: var(--soft-blue-weak);
+  color: var(--soft-blue);
+  font-weight: 700;
+}
+
+.queue-priority{
+  font-weight: 600;
+}
+
+.queue-priority--urgent{
+  background: rgba(220, 53, 69, .12);
+  color: #b42318;
+}
+
+.queue-priority--soon,
+.queue-priority--review{
+  background: rgba(245, 158, 11, .14);
+  color: #92400e;
+}
+
+.queue-priority--planned,
+.queue-priority--speech,
+.queue-priority--normal,
+.queue-priority--external{
+  background: rgba(47,111,237,.1);
+  color: var(--soft-blue);
+}
+
+.cluster-card{
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+  border: 1px solid transparent;
+}
+
+.cluster-card:hover{
+  transform: translateY(-2px);
+  box-shadow: 0 .5rem 1.25rem rgba(47,111,237,.12);
+  border-color: rgba(47,111,237,.2);
+}
+
+.cluster-card.is-active{
+  border-color: var(--soft-blue);
+  box-shadow: 0 0 0 1px var(--soft-blue);
+}
+
+/* Exercise calendar */
+.calendar-week-nav{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .75rem;
+}
+
+.calendar-week-range{
+  min-width: 8.5rem;
+  text-align: center;
+}
+
+.calendar-lesson{
+  background: #fff;
+  border: 1px solid rgba(47,111,237,.12);
+  border-radius: 1rem;
+  padding: 1rem 1.1rem;
+}
+
+.calendar-lesson.is-done{
+  background: rgba(25, 135, 84, .04);
+  border-color: rgba(25, 135, 84, .18);
+}
+
+.calendar-lesson.is-skipped{
+  background: rgba(108, 117, 125, .06);
+  border-color: rgba(108, 117, 125, .18);
+}
+
+.calendar-meta{
+  display: grid;
+  gap: .65rem;
+}
+
+.calendar-meta > div{
+  display: grid;
+  gap: .15rem;
+}
+
+.calendar-meta dt{
+  font-size: .75rem;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+  color: #64748b;
+  font-weight: 700;
+  margin: 0;
+}
+
+.calendar-meta dd{
+  margin: 0;
+  color: #1e293b;
+}
+
+.calendar-note{
+  padding: .75rem .9rem;
+  border-radius: .85rem;
+  background: var(--soft-blue-weak);
+}
+
+.queue-action{
+  border: 1px solid rgba(47,111,237,.12);
+  border-radius: 1rem;
+  padding: .85rem 1rem;
+  background: #fff;
+}
+
+.queue-action + .queue-action{
+  margin-top: .5rem;
+}
+
+.queue-action summary{
+  cursor: pointer;
+  list-style: none;
+}
+
+.queue-action summary::-webkit-details-marker{
+  display: none;
+}
+
+.queue-action summary::after{
+  content: "▾";
+  float: right;
+  color: var(--soft-blue);
+  font-weight: 700;
+}
+
+.queue-action[open] summary::after{
+  content: "▴";
+}
